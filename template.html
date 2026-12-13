@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#092b25">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; font-src data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Bill scanner · US dollars</title>
+<style>SCANNER_STYLE
+THEME_STYLE</style>
+<script>try{const s=(location.hash.match(/style=([a-z]+)/)||[])[1]||localStorage.getItem('bill-scanner-style');if(s&&s!=='banknote')document.documentElement.dataset.style=s}catch{}</script>
+</head>
+<body>
+<main>
+  <div class="frost" aria-hidden="true"><canvas id="frost" width="1" height="1"></canvas></div>
+  <header class="bar">
+    <div class="name">
+      <svg class="eye" viewBox="-40 -28 80 56" aria-hidden="true">
+        <defs>
+          <g id="rays">
+            <path d="M0-16V-27M5-15.5 7-23M10-14 15-24M15-12 20-19M20-10 29-17M25-7 34-12M30-4 38-6"/>
+            <path d="M2.7-17 3.8-20M7.8-16 9.2-20M13-14 15-17M18.4-12 22-15M24-10 26-11M29-7 31-8" stroke-width=".8"/>
+          </g>
+          <g id="fan"><use href="#rays"/><use href="#rays" transform="scale(-1 1)"/></g>
+        </defs>
+        <use href="#fan"/><use href="#fan" transform="scale(1 -1)"/>
+        <path d="M-31 0Q0-25 31 0Q0 25-31 0Z" stroke-width="2.4"/>
+        <circle r="10.8" stroke-width="1.6"/><circle r="8" stroke-width="2.7" stroke-dasharray=".65 1.9"/>
+        <circle r="6" fill="currentColor"/><circle cx="2" cy="-3" r="2.2" fill="var(--paper)" stroke="none"/>
+      </svg>
+      <h1>Bill Scanner</h1>
+    </div>
+    <span class="series">U.S. banknotes</span>
+    <span class="privacy" title="Photos and camera frames stay on this device.">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+      <span>On device</span><span class="sr">Photos and camera frames stay on this device.</span>
+    </span>
+    <div class="scenery" role="group" aria-label="Wallpaper">
+      <button type="button" class="mark" id="change-wallpaper" aria-label="Choose wallpaper" title="Choose wallpaper">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 19 7-12 4 7 3-4 6 9z"/><circle cx="16.5" cy="5.5" r="2"/></svg>
+      </button>
+      <input id="wallpaper-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <button type="button" class="mark" id="restore-wallpaper" aria-label="Restore lake wallpaper" title="Restore lake wallpaper" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M4 9a9 9 0 1 1 .5 8"/></svg>
+      </button>
+      <button type="button" class="mark" id="motion" aria-label="Pause wallpaper" title="Pause wallpaper">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5v14M16 5v14"/><path class="play" d="M7 4l12 8-12 8z"/></svg>
+      </button>
+    </div>
+  </header>
+  <div id="wallpaper-error" role="alert"></div>
+
+  <section class="sheet" aria-label="Scan US bills">
+    <div class="finder">
+      <div class="window">
+        <svg class="engraved" aria-hidden="true" viewBox="-340 -192 680 384" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <g id="wreath">
+              <g id="loops">
+                <ellipse rx="315" ry="167"/><ellipse rx="315" ry="167" transform="rotate(2)"/>
+                <ellipse rx="315" ry="167" transform="rotate(4)"/><ellipse rx="315" ry="167" transform="rotate(6)"/>
+                <ellipse rx="315" ry="167" transform="rotate(8)"/>
+              </g>
+              <g id="coil"><use href="#loops"/><use href="#loops" transform="rotate(10)"/><use href="#loops" transform="rotate(20)"/></g>
+              <use href="#coil"/><use href="#coil" transform="rotate(30)"/><use href="#coil" transform="rotate(60)"/>
+              <use href="#coil" transform="rotate(90)"/><use href="#coil" transform="rotate(120)"/><use href="#coil" transform="rotate(150)"/>
+            </g>
+          </defs>
+          <use href="#wreath" transform="scale(1.14 .86)"/>
+        </svg>
+        <div class="stage">
+          <video id="video" muted playsinline aria-hidden="true"></video>
+          <canvas id="view" width="800" height="450" aria-label="Scan area"></canvas>
+          <div class="preview" aria-hidden="true">
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="caption">
+        <span id="status">Sample bills</span>
+        <button id="demo" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>
+          <span>Play sample</span>
+        </button>
+      </div>
+      <div class="key"><span><i></i>Counted</span><span><i class="maybe"></i>Unconfirmed</span></div>
+    </div>
+    <div class="controls">
+      <div class="summary">
+        <div class="total" aria-hidden="true">
+          <div class="label" id="totalLabel">Estimated total</div>
+          <div class="amount-line"><span id="amount">$0</span><span class="unit">USD</span></div>
+        </div>
+        <div class="sr" id="readout"></div>
+        <div class="breakdown">
+          <div class="lens" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="12" rx="1"/><circle cx="12" cy="11" r="3"/><path d="M6 11h.2M18 11h.2M5 20h14"/></svg>
+            <span id="count">0</span> <span id="billLabel">Bills</span>
+          </div>
+          <button type="button" id="speak" aria-label="Read total aloud" title="Read total aloud">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg><span>Read total</span>
+          </button>
+        </div>
+        <div id="items" aria-label="Bills in view"></div>
+      </div>
+      <div class="actions">
+        <button id="camera" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>Open camera</button>
+        <button id="stop" type="button" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>Stop</button>
+        <button id="photo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 4-4 3 3 5-6 5 6"/></svg>Open photo</button>
+        <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+      <label class="toggle">Thorough scan<input id="thorough" type="checkbox" role="switch"></label>
+    </div>
+    <div id="message" role="status"></div>
+    <div id="announce" class="sr" aria-live="polite" aria-atomic="true"></div>
+  </section>
+  <footer>
+    <span>Keep bills flat and well lit. Check the total for missed or misread bills.</span>
+    <div class="styles" role="group" aria-label="Page style">
+      <span class="label" aria-hidden="true">Style</span>
+      <button type="button" value="banknote" aria-pressed="true">Banknote</button>
+      <button type="button" value="glass" aria-pressed="false">Glass</button>
+      <button type="button" value="night" aria-pressed="false">Night</button>
+      <button type="button" value="plain" aria-pressed="false">Plain</button>
+    </div>
+  </footer>
+</main>
+<script id="recognition">
+PRINT_ENGINE
+function decodePrints(s){
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);
+ const raw=atob(s),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+}
+let printDB,searchDB,cameraDB,smallDB;
+let bankText;
+function initMainBanks(){
+ if(printDB)return;
+ const text=bankText || ['main-prints','extra-prints'].map(id=>document.getElementById(id).textContent);
+ printDB=Prints.index(JSON.parse(text[0]),decodePrints);
+ searchDB=Prints.index(JSON.parse(text[1]),decodePrints,{dense:true});
+ bankText=null;
+}
+const smallViews=CAMERA_BANK;
+function initCameraBank(){if(!cameraDB)cameraDB=Prints.index(smallViews,decodePrints)}
+const workerContext=typeof document==="undefined";
+const makeCanvas=()=>workerContext?new OffscreenCanvas(1,1):document.createElement("canvas");
+const thoroughScan=workerContext?{checked:false}:document.querySelector('#thorough');
+const printRates=PRINT_RATE, thoroughRates=THOROUGH_RATE;
+const model=MODEL_JSON;
+const reference=decodePrints(model.bytes);
+function identify(img){
+ const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
+ const canvas=makeCanvas(), rotate=ih>iw;
+ canvas.width=rotate?ih:iw;
+ canvas.height=rotate?iw:ih;
+ const ctx=canvas.getContext('2d');
+ if(rotate){ctx.translate(canvas.width,0);ctx.rotate(Math.PI/2)}
+ ctx.drawImage(img,0,0);
+ const w=canvas.width,h=canvas.height,pixels=ctx.getImageData(0,0,w,h).data;
+ const gray=[],color=[0,0,0];
+ for(let y=0;y<12;y++)for(let x=0;x<16;x++){
+  let sum=0;
+  for(let j=0;j<4;j++)for(let k=0;k<4;k++){
+   const i=4*(Math.floor((4*y+j+.5)*h/48)*w+Math.floor((4*x+k+.5)*w/64));
+   for(let c=0;c<3;c++){sum+=pixels[i+c];color[c]+=pixels[i+c]/3072}
+  }
+  gray.push(sum/48);
+ }
+ const mean=gray.reduce((a,b)=>a+b)/192,sd=Math.sqrt(gray.reduce((a,b)=>a+(b-mean)**2,0)/192);
+ const pattern=gray.map(v=>Math.round(Math.max(0,Math.min(255,128+45*(v-mean)/Math.max(10,sd)))));
+ const cm=color.reduce((a,b)=>a+b)/3, chroma=color.map(v=>Math.round(v-cm+128));
+ const aspect=Math.round(Math.min(255,100*Math.log(w/h))),scores=model.labels.map(()=>Infinity);
+ model.ids.forEach((label,n)=>{
+  const o=n*196;let a=0,b=0;
+  for(let k=0;k<192;k++){a+=(pattern[k]-reference[o+k])**2;b+=(pattern[191-k]-reference[o+k])**2}
+  let d=Math.min(a,b)/192+.6*(aspect-reference[o+195])**2;
+  for(let c=0;c<3;c++)d+=3*(chroma[c]-reference[o+192+c])**2;
+  scores[label]=Math.min(scores[label],d);
+ });
+ const [first,second]=scores.map((d,i)=>({d,i})).sort((a,b)=>a.d-b.d);
+ return {margin:1-first.d/Math.max(1,second.d),label:model.labels[first.i],accepted:first.d<=model.distance && 1-first.d/Math.max(1,second.d)>=model.margin};
+}
+const calibration=CALIBRATION_JSON;
+const view=workerContext?makeCanvas():document.querySelector('#view'),ctx=view.getContext('2d',{willReadFrequently:true});
+// Find contiguous foreground regions at low resolution against the median border color.
+// Straight exposed edges vote for a rectangle even when another bill hides a corner.
+function splitSilhouette(points,stride){
+ const rows=new Map(),cols=new Map();
+ function extend(map,line,pos){
+  const span=map.get(line);
+  if(span){span[0]=Math.min(span[0],pos);span[1]=Math.max(span[1],pos)}
+  else map.set(line,[pos,pos]);
+ }
+ for(const p of points){
+  const x=p%stride,y=Math.floor(p/stride);extend(rows,y,x);extend(cols,x,y);
+ }
+ function spans(lines){
+  const votes=new Map();
+  for(const [lo,hi] of lines.values()){
+   const key=lo+','+hi;votes.set(key,(votes.get(key)||0)+1);
+  }
+  return [...votes].filter(pair=>pair[1]>=3).sort((a,b)=>b[1]-a[1]).slice(0,8)
+   .map(([key])=>key.split(',').map(Number));
+ }
+ function edgeSupport(lines,start,end,side,target){
+  let hits=0;
+  for(let n=start;n<=end;n++)if(Math.abs(lines.get(n)?.[side]-target)<=1)hits++;
+  return hits/(end-start+1);
+ }
+ const candidates=[];
+ for(const [x,r] of spans(rows))for(const [y,b] of spans(cols)){
+  const w=r-x+1,h=b-y+1,ratio=Math.max(w,h)/Math.min(w,h);
+  if(Math.min(w,h)<7||ratio<1.6||ratio>3.1)continue;
+  const edges=[edgeSupport(rows,y,b,0,x),edgeSupport(rows,y,b,1,r),
+               edgeSupport(cols,x,r,0,y),edgeSupport(cols,x,r,1,b)];
+  const score=edges.reduce((a,v)=>a+v,0);
+  if(Math.min(...edges)>.18 && score>2.6)candidates.push({box:[x,y,w,h],score});
+ }
+ const selected=[];
+ for(const {box} of candidates.sort((a,b)=>b.score-a.score)){
+  const [x,y,w,h]=box;
+  const duplicate=selected.some(([u,v,a,b])=>{
+   const intersection=Math.max(0,Math.min(x+w,u+a)-Math.max(x,u))*Math.max(0,Math.min(y+h,v+b)-Math.max(y,v));
+   return intersection>.55*Math.min(w*h,a*b);
+  });
+  if(!duplicate)selected.push(box);
+ }
+ if(selected.length<2)return [];
+ const covered=points.filter(p=>selected.some(([x,y,w,h])=>{
+  const u=p%stride,v=Math.floor(p/stride);return u>=x&&u<x+w&&v>=y&&v<y+h;
+ })).length;
+ if(covered<.90*points.length)return [];
+ // Recover the outer antialiased pixel on edges that vary by one grid cell.
+ return selected.map(([x,y,w,h])=>{
+  const r=x+w-1,b=y+h-1;
+  const exposed=(lines,a,z,side,target)=>Array.from({length:z-a+1},(_,i)=>lines.get(a+i)?.[side])
+      .filter(n=>Math.abs(n-target)<=1);
+  const l=Math.min(x,...exposed(rows,y,b,0,x)),t=Math.min(y,...exposed(cols,x,r,0,y));
+  return [l,t,Math.max(r,...exposed(rows,y,b,1,r))-l+1,Math.max(b,...exposed(cols,x,r,1,b))-t+1];
+ });
+}
+function regions(includeFragments=false){
+ const w=160,h=Math.max(1,Math.round(w*view.height/view.width)),small=makeCanvas();
+ small.width=w;small.height=h;const c=small.getContext('2d');c.drawImage(view,0,0,w,h);
+ const data=c.getImageData(0,0,w,h).data,border=[[],[],[]];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!x||!y||x===w-1||y===h-1){
+  for(let k=0;k<3;k++)border[k].push(data[4*(y*w+x)+k]);
+ }
+ const bg=border.map(a=>a.sort((a,b)=>a-b)[a.length>>1]), mask=new Uint8Array(w*h);
+ for(let i=0;i<mask.length;i++)mask[i]=bg.some((v,k)=>Math.abs(data[i*4+k]-v)>40);
+ const boxes=[];
+ for(let i=0;i<mask.length;i++){
+  if(!mask[i])continue;
+  const queue=[i];mask[i]=0;let left=w,right=0,top=h,bottom=0;
+  for(let j=0;j<queue.length;j++){
+   const at=queue[j],x=at%w,y=Math.floor(at/w);
+   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+   for(const n of [x?at-1:-1,x+1<w?at+1:-1,at-w,at+w]){
+    if(mask[n]){mask[n]=0;queue.push(n)}
+   }
+  }
+  const bw=right-left+1,bh=bottom-top+1,ratio=Math.max(bw,bh)/Math.min(bw,bh);
+  if(includeFragments){
+   if(bw*bh<w*h*.0018 || bw*bh>w*h*.94 || Math.min(bw,bh)<4 || ratio>7 || queue.length<.25*bw*bh)continue;
+   boxes.push([left*view.width/w,top*view.height/h,bw*view.width/w,bh*view.height/h]);
+   continue;
+  }
+  if(bw*bh<w*h*.012 || !left || !top || right===w-1 || bottom===h-1)continue;
+  const parts=splitSilhouette(queue,w);
+  if(!parts.length && ratio>=1.3 && ratio<=3.5 && queue.length>.50*bw*bh)parts.push([left,top,bw,bh]);
+  for(const [x,y,width,height] of parts)
+   boxes.push([x*view.width/w,y*view.height/h,width*view.width/w,height*view.height/h]);
+ }
+ return boxes;
+}
+function printLabel(hit){
+ if(matchSearch && !hit.weak)return '$'+hit.value+' · '+hit.count+' print matches';
+ if(hit.weak)return '$'+hit.value+'? · '+hit.count+' print matches';
+ const rates=thoroughScan.checked?thoroughRates:printRates;
+ const rate=rates[Number(hit.count>=8)].percent;
+ return '$'+hit.value+' · '+(hit.value>100||rate===null?hit.count+' print matches':rate+'%');
+}
+RESCUE_ENGINE
+const scanPolicy=SCAN_POLICY;
+// A camera frame at sensor resolution, when the current pass has one. Enlarged search
+// scales then read real detail instead of an upsampled preview.
+let frameSource=null;
+// A still frame counts a bill at five agreeing print features. Live video counts eight at once
+// and shows five to seven as a possible bill until later scans repeat it.
+const cameraSearch={need:8,weak:5},fastCameraSearch={...cameraSearch,fast:true};
+let matchSearch;
+function printQuery(policy,covered=[],mirror=false){
+ const query=[],source=frameSource||view;
+ for(const [scale,budget] of policy){
+  const canvas=makeCanvas();
+  canvas.width=Math.round(view.width*scale);canvas.height=Math.round(view.height*scale);
+  const layer=canvas.getContext('2d',{willReadFrequently:true});
+  if(mirror)layer.setTransform(-1,0,0,1,canvas.width,0);
+  layer.drawImage(source,0,0,canvas.width,canvas.height);
+  if(mirror)layer.resetTransform(); // Masks are in query coordinates.
+  layer.fillStyle='#808080';
+  for(const hit of covered){
+   if(!hit.corners)continue;
+   layer.beginPath();
+   hit.corners.forEach(([x,y],i)=>i?layer.lineTo(x*scale,y*scale):layer.moveTo(x*scale,y*scale));
+   layer.closePath();layer.fill();
+  }
+  // Pixels are read as packed words: red in the low byte on every supported platform.
+  const rgb=new Uint32Array(layer.getImageData(0,0,canvas.width,canvas.height).data.buffer);
+  const gray=new Uint8Array(canvas.width*canvas.height),hist=new Uint32Array(256);
+  for(let i=0;i<gray.length;i++){const p=rgb[i];hist[gray[i]=(77*(p&255)+150*(p>>>8&255)+29*(p>>>16&255))>>8]++}
+  let lo=0,hi=255,cut=gray.length*.015,sum=0;
+  while(lo<254 && sum+hist[lo]<cut)sum+=hist[lo++];
+  sum=0;while(hi>lo+1 && sum+hist[hi]<cut)sum+=hist[hi--];
+  const gain=Math.min(4,255/Math.max(1,hi-lo)),stretch=new Uint8Array(256);
+  for(let g=0;g<256;g++)stretch[g]=Math.max(0,Math.min(255,(g-lo)*gain));
+  for(let i=0;i<gray.length;i++)gray[i]=stretch[gray[i]];
+  for(const point of Prints.extract(gray,canvas.width,canvas.height,budget)){
+   point.x/=scale;point.y/=scale;point.s=scale;query.push(point);
+  }
+ }
+ return query;
+}
+function printedBills(query,db=printDB,search){
+ const distinct=[];
+ for(const hit of Prints.locate(db,query,search)){
+  // The same engraving can align to both a full reference and a cropped specimen.
+  const duplicate=distinct.some(previous=>{
+   if(previous.value===hit.value && Math.hypot(previous.center[0]-hit.center[0],previous.center[1]-hit.center[1])<
+      1.28*Math.min(previous.radius,hit.radius))return true;
+   // A weaker pose supported by print inside a stronger outline can double-count one note.
+   const quad=previous.corners;
+   const within=hit.anchors.filter(({x,y})=>quad.every(([u,v],i)=>{
+    const [nx,ny]=quad[(i+1)%4];
+    return (nx-u)*(y-v)-(ny-v)*(x-u)>=0;
+   })).length;
+   if(previous.value===hit.value && within>=.7*hit.anchors.length)return true;
+   return previous.count>=2*hit.count && within===hit.anchors.length;
+  });
+  if(!duplicate)distinct.push(hit);
+ }
+ return distinct.map(hit=>{
+  const xs=hit.corners.map(p=>p[0]),ys=hit.corners.map(p=>p[1]);
+  const l=Math.min(...xs),t=Math.min(...ys);
+  // The part of the design that supplied evidence, projected into the frame.
+  const [a,b,c,d]=hit.corners,[u0,v0,u1,v1]=hit.span;
+  const project=(u,v)=>[a[0]+(b[0]-a[0])*u+(d[0]-a[0])*v,a[1]+(b[1]-a[1])*u+(d[1]-a[1])*v];
+  const inside=polygonArea(clipPolygon(hit.corners,viewQuad()))/Math.max(1,polygonArea(hit.corners));
+  const partial=inside<.85 || (u1-u0)*(v1-v0)<.30;
+  return {box:[l,t,Math.max(...xs)-l,Math.max(...ys)-t],corners:hit.corners,inside,partial,
+          seen:[project(u0,v0),project(u1,v0),project(u1,v1),project(u0,v1)],
+          accepted:!hit.weak,tentative:!!hit.weak,support:hit.count,value:hit.value,
+          label:printLabel(hit)+(partial?' · partial':'')};
+ });
+}
+function overlapsPrint([x,y,w,h],printed){
+ return printed.some(({box:[a,b,c,d]})=>{
+  const intersect=Math.max(0,Math.min(x+w,a+c)-Math.max(x,a))*Math.max(0,Math.min(y+h,b+d)-Math.max(y,b));
+  return intersect>.42*Math.min(w*h,c*d);
+ });
+}
+const polygonArea=poly=>Math.abs(poly.reduce((sum,[x,y],i)=>{
+ const [u,v]=poly[(i+1)%poly.length];return sum+x*v-y*u;
+},0))/2;
+const viewQuad=()=>[[0,0],[view.width,0],[view.width,view.height],[0,view.height]];
+// Clip a polygon to a convex outline whose corners run clockwise on screen.
+function clipPolygon(subject,outline){
+ let clipped=subject;
+ for(let i=0;i<outline.length && clipped.length;i++){
+  const [x,y]=outline[i],[u,v]=outline[(i+1)%outline.length];
+  const side=([a,b])=>(u-x)*(b-y)-(v-y)*(a-x);
+  const input=clipped;clipped=[];
+  let previous=input[input.length-1],d=side(previous);
+  for(const point of input){
+   const e=side(point);
+   if((d>=0)!==(e>=0)){
+    const t=d/(d-e);
+    clipped.push([previous[0]+t*(point[0]-previous[0]),previous[1]+t*(point[1]-previous[1])]);
+   }
+   if(e>=0)clipped.push(point);
+   previous=point;d=e;
+  }
+ }
+ return clipped;
+}
+// Compare the shared area of two bill outlines with the smaller outline.
+function overlapsOutline(candidate,others){
+ return others.some(hit=>{
+  if(!overlapsPrint(candidate.box,[hit]))return false;
+  if(!hit.corners || !candidate.corners)return true;
+  return polygonArea(clipPolygon(candidate.corners,hit.corners))>.42*Math.min(polygonArea(candidate.corners),polygonArea(hit.corners));
+ });
+}
+// Counted bills win over tentative outlines, and any print match wins over an unnamed region.
+function settle(found){
+ const sure=found.filter(hit=>hit.accepted),maybe=[];
+ for(const hit of found)
+  if(hit.tentative && !overlapsOutline(hit,sure) && !overlapsOutline(hit,maybe))maybe.push(hit);
+ const prints=sure.concat(maybe);
+ return prints.concat(found.filter(hit=>!hit.accepted && !hit.tentative && !overlapsPrint(hit.box,prints)));
+}
+function detectPass(policy,query){
+ const printed=printedBills(query,printDB,matchSearch),counted=printed.filter(hit=>hit.accepted);
+ const found=printed.concat(regions().filter(box=>!overlapsPrint(box,counted)).map(box=>{
+  const [x,y,w,h]=box,crop=makeCanvas();crop.width=Math.round(w);crop.height=Math.round(h);
+  crop.getContext('2d').drawImage(view,x,y,w,h,0,0,crop.width,crop.height);
+  const long=Math.max(crop.width,crop.height),factor=350/long;
+  const sample=makeCanvas();sample.width=Math.max(1,Math.round(crop.width*factor));sample.height=Math.max(1,Math.round(crop.height*factor));
+  const sampleCtx=sample.getContext('2d');sampleCtx.drawImage(crop,0,0,sample.width,sample.height);
+  const rgba=sampleCtx.getImageData(0,0,sample.width,sample.height).data,gray=new Uint8Array(sample.width*sample.height);
+  for(let i=0;i<gray.length;i++)gray[i]=(77*rgba[4*i]+150*rgba[4*i+1]+29*rgba[4*i+2])>>8;
+  const match=Prints.locate(printDB,Prints.extract(gray,sample.width,sample.height,250),matchSearch)[0];
+  if(match)return {box,accepted:!match.weak,tentative:!!match.weak,support:match.count,value:match.value,label:printLabel(match)};
+  const guess=identify(crop),bill=guess.label.startsWith('$'),accepted=bill&&guess.accepted;
+  const confidence=calibration[Number(guess.margin>=.25)];
+  return {box,accepted,crop:accepted,value:accepted?Number(guess.label.slice(1)):0,
+    label:bill?(accepted?'':'Uncertain · ')+guess.label+' · '+confidence+'% crop':'Uncertain'};
+ }));
+ if(policy.rescue)found.push(...rescueBills(found));
+ return found;
+}
+function restorePhotoCoordinates(hits){
+ // Reflection reverses winding. Restore clockwise polygons for outline clipping.
+ const reflect=quad=>quad.map(([x,y])=>[view.width-x,y]).reverse();
+ return hits.map(hit=>{
+  const [x,y,w,h]=hit.box;
+  return {...hit,mirrored:true,box:[view.width-x-w,y,w,h],corners:reflect(hit.corners),
+          seen:reflect(hit.seen),label:'$'+hit.value+' · '+hit.support+' print matches'+(hit.partial?' · partial':'')};
+ });
+}
+function recognize(policy=scanPolicy){
+ initMainBanks();
+ let query=printQuery(policy.scales),found=detectPass(policy,query);
+ let mirrored=false;
+ // Symmetric borders sometimes support a weak match to the wrong denomination.
+ // On ambiguous photos only, require a decisive win before switching the entire
+ // scene. Never add the same note from both orientations or reflect live video.
+ if(!matchSearch && policy.retryEmpty && query.length>=12){
+  const strongest=found.reduce((n,h)=>Math.max(n,h.support||0),0);
+  if(strongest<16){
+   const reversed=printQuery(policy.scales,[],true);
+   const reflected=printedBills(reversed,printDB).filter(h=>h.inside>=.35);
+   if(reflected.some(h=>h.support>=Math.max(12,2*strongest))){
+    mirrored=true;
+    query=reversed;
+    found=reflected;
+   }
+  }
+ }
+ if(policy.retryEmpty && !found.some(hit=>hit.accepted)){
+  // Crops were already evaluated on this frame. Retry only the full-frame search.
+  const second=printedBills(printQuery([[.70,500],[1.35,500]]),printDB,matchSearch);
+  if(second.length)found=second.concat(found.filter(hit=>!overlapsPrint(hit.box,second)));
+ }
+ const additions=[];
+ const accepted=found.filter(hit=>hit.accepted);
+ // Small or distant notes can supply too few matches for the main bank.
+ // Reuse the frame features against both modern and small-scale views.
+ // Ordinary video already checks enlarged crops on alternate frames. Reserve
+ // the denser full-frame index for photos and the explicit thorough mode.
+ const fast=matchSearch?.fast;
+ if(!fast && !smallDB)smallDB=Prints.index(smallViews,decodePrints,{dense:true,keyBits:12});
+ for(const bank of fast?[searchDB]:[searchDB,smallDB]){
+  for(const candidate of printedBills(query,bank,matchSearch)){
+   if(candidate.inside<.35 || (!fast && candidate.partial && candidate.support<7))continue;
+   if(!overlapsOutline(candidate,accepted) && !overlapsOutline(candidate,additions))additions.push(candidate);
+  }
+ }
+ // Once a scene contains a bill, search for smaller neighbors at higher resolution.
+ if(thoroughScan.checked && (accepted.length || additions.some(hit=>hit.accepted))){
+  const detail=printQuery([[1.35,750],[2,850]],accepted.concat(additions.filter(hit=>hit.accepted)),mirrored);
+  for(const bank of [printDB,searchDB]){
+   for(const candidate of printedBills(detail,bank,matchSearch)){
+    if(!candidate.accepted || candidate.support<6 || overlapsOutline(candidate,accepted) || overlapsOutline(candidate,additions))continue;
+    if(candidate.corners.every(([x,y])=>x>=0 && x<=view.width && y>=0 && y<=view.height))additions.push(candidate);
+   }
+  }
+ }
+ const result=settle(found.concat(additions));
+ return mirrored?restorePhotoCoordinates(result):result;
+}
+CAMERA_MATCHER
+</script><script>
+SCANNER_UI
+</script><script>
+THEME_JS
+</script>
+<div class="wallpaper still" aria-hidden="true">
+  <div class="plate">
+    <img src="WALLPAPER_POSTER" alt="">
+    <canvas id="atmosphere" width="1586" height="992"></canvas>
+  </div>
+  <canvas id="custom-wallpaper" hidden></canvas>
+</div>
+<script>WALLPAPER_JS</script>
+<!-- Reference prints come last so the controls work while they download. -->
+<script id="main-prints" type="application/json">PRINT_BANK</script><script id="extra-prints" type="application/json">SEARCH_BANK</script></body></html>
