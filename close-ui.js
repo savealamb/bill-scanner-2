@@ -27,9 +27,9 @@ const CloseView=(()=>{
  };
  const errText=(k,box)=>{
   const last=lastGood(k,box);
-  if(COUNT_KEYS.has(k))return 'Use a whole number. This text is not used; the last good count, '+last+', is still used.';
-  if(k==='sales'&&last===null)return 'Use an amount like 12.50. This text is not used; this field stays blank.';
-  return 'Use an amount like 12.50. This text is not used; the last good amount, '+fmt(last)+', is still used.';
+  if(COUNT_KEYS.has(k))return 'Type a whole number. Still counting '+last+'.';
+  if(k==='sales'&&last===null)return 'Type an amount like 12.50. Still counted as blank.';
+  return 'Type an amount like 12.50. Still using '+fmt(last)+'.';
  };
  // A focused field keeps whatever the person is typing, caret included.
  const sync=(k,input,box)=>{

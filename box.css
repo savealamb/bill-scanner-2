@@ -28,9 +28,9 @@
   min-height: 44px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 6px; font-size: 15px;
 }
 .answers button { flex: 1 1 auto }
-.answers .main, #add, #shutter { color: #fffef2; background: var(--ink); font-weight: 650 }
+:root .answers .main, :root #add, :root #shutter { color: var(--primary-ink, #fffef2); background: var(--primary-bg, var(--ink)); border-color: var(--primary-edge, var(--ink)); font-weight: 650 }
 .ask .more { margin: 10px 0 0; font-size: 13px; font-weight: 400; color: var(--muted) }
-#add:disabled { opacity: 1; background: transparent; color: var(--muted); border-style: dashed }
+:root #add:disabled { border-color: var(--muted) !important; opacity: 1; background: transparent; color: var(--muted); border-style: dashed }
 
 #handful-section { padding: 22px 0 24px; border-bottom: 1px solid var(--rule) }
 h2 { font: 500 23px/1.25 var(--display); margin: 0 0 12px }
@@ -55,7 +55,7 @@ dialog p { margin: 0 0 16px; line-height: 1.5 }
 #picker-picture canvas { max-height: 160px; object-fit: contain; object-position: left; margin-bottom: 14px }
 .values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px }
 .values button { min-height: 52px; padding: 0; font: 500 21px/1 var(--display) }
-.values button[aria-pressed="true"] { background: var(--ink); color: #fffef2 }
+.values button[aria-pressed="true"] { background: var(--primary-bg, var(--ink)); color: var(--primary-ink, #fffef2) }
 .row { display: flex; gap: 8px; margin-top: 14px }
 .row button { flex: 1; font-size: 14px }
 dialog .danger { color: #fffef2; background: #832f1e; border-color: #832f1e }
