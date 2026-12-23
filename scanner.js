@@ -5,6 +5,8 @@ const byId=id=>document.getElementById(id);
 const demoLabel=byId('demo').querySelector('span');
 const readout=byId('readout'),items=byId('items'),camera=byId('camera'),stopButton=byId('stop');
 const message=byId('message'),announce=byId('announce'),fileInput=byId('file');
+const samplePhotos=SAMPLE_PHOTOS;
+let samplesUsed=0,photoSource=null;
 document.querySelector('.preview').append(...sampleImages);
 let speechText='',announceTimer;
 let stream=null,timer=null,version=0,mode='idle',started=0,sceneFrame=0,liveLabel='Camera live';
@@ -59,12 +61,15 @@ function stopScan(reason=''){
  motionCanvas.width=1;
  stage.classList.remove('live','photo');
  mode='idle';setActive(false);
- statusLine.textContent=reason.startsWith('Camera')?'Camera unavailable · Sample bills':'Sample bills';
+ statusLine.textContent=reason.startsWith('Camera')?'Camera unavailable':'Ready';
  message.textContent=reason;
- byId('totalLabel').textContent='Estimated total';
- demoLabel.textContent='Play sample';
+ sampleScene=false;chipKey='';readout.textContent='';
+ demoLabel.textContent='Live demo';
+ review=null;questions.dataset.key='';questions.replaceChildren();marks.replaceChildren();
+ photoSource?.close?.();photoSource=null;
  clearView();
  clearTimeout(announceTimer);speechText='';announce.textContent='';
+ drawTally();
  if(window.speechSynthesis?.speaking)window.speechSynthesis.cancel();
 }
 function startScan(label){
@@ -133,6 +138,11 @@ function paint(found){
   ink.fillStyle=color;ink.fill();
   ink.fillStyle='#071c2a';ink.fillText(text,lx+8*unit,ly+16.5*unit,Math.max(1,width-16*unit));
  }
+ if(!reviewing() && mode!=='idle')showLive(found);
+ return found;
+}
+// The live camera shows an estimate for what is in view. It never changes the box.
+function showLive(found){
  const bills=found.filter(f=>f.accepted);
  // The page is only touched when the text changes.
  const sum=bills.reduce((a,b)=>a+b.value,0);
@@ -161,14 +171,13 @@ function paint(found){
  const summary=bills.length?
   'Estimated total, '+sum+' US dollar'+(sum===1?'':'s')+'. '+[...counts].map(([value,n])=>
    n+' '+value+' dollar bill'+(n===1?'':'s')).join(', ')+'.':'No US bills identified.';
- const spoken=(byId('totalLabel').textContent==='Sample total'?'Sample. ':'')+summary+
+ const spoken=(sampleScene?'Sample. ':'')+summary+
   (possible+unsure?' Some areas are unconfirmed.':'');
  if(spoken!==speechText){
   speechText=spoken;
   clearTimeout(announceTimer);
   announceTimer=setTimeout(()=>{announce.textContent=spoken},650);
  }
- return found;
 }
 function tick(){
  if(mode==='idle')return;
@@ -207,7 +216,7 @@ camera.onclick=async()=>{
   stream=media;video.srcObject=media;
   media.getVideoTracks()[0].onended=()=>{if(id===version)stopScan('Camera disconnected.')};
   await video.play();if(id!==version)return;
-  mode='camera';liveLabel='Camera live';stage.classList.add('live');statusLine.textContent=liveLabel;
+  mode='camera';liveLabel='Camera live';stage.classList.add('live');statusLine.textContent=liveLabel;liveControls();
   announce.textContent=liveLabel;startCameraLoop();
  }catch(e){
   if(id===version)stopScan('Camera unavailable. Check camera access in your browser, or choose a photo.');
@@ -215,7 +224,7 @@ camera.onclick=async()=>{
 };
 byId('demo').onclick=async()=>{
  const id=startScan('Loading sample scene…');
- byId('totalLabel').textContent='Sample total';
+ sampleScene=true;
  demoLabel.textContent='Replay';
  try{await Promise.all(sampleImages.map(i=>i.decode()))}
  catch(e){if(id===version)stopScan('Sample images unavailable. Try reopening the scanner.');return}
@@ -230,7 +239,7 @@ byId('demo').onclick=async()=>{
   paintScene();
   const media=scene.captureStream(30);stream=media;video.srcObject=media;await video.play();
   if(id!==version)return;
-  mode='camera';liveLabel='Sample scene';stage.classList.add('live');statusLine.textContent=liveLabel;startCameraLoop();
+  mode='camera';liveLabel='Sample scene';stage.classList.add('live');statusLine.textContent=liveLabel;liveControls();startCameraLoop();
  }catch(e){
   // Without canvas streams the scene is scanned on the page thread, as before.
   if(id!==version)return;
@@ -240,7 +249,7 @@ byId('demo').onclick=async()=>{
 };
 
 byId('speak').onclick=()=>{
- const text=speechText || 'No US bills identified.';
+ const text=speechText || 'No bills yet.';
  // Remote voices may send text to a provider. Use a local English voice only.
  const synth=window.speechSynthesis;
  const voice=synth?.getVoices().find(v=>v.localService && /^en([-_]|$)/i.test(v.lang));
@@ -257,9 +266,22 @@ byId('speak').onclick=()=>{
 };
 
 byId('photo').onclick=()=>fileInput.click();
-fileInput.onchange=async()=>{
- const file=fileInput.files[0];
- if(!file)return;
+fileInput.onchange=()=>{if(fileInput.files[0])openPhoto(fileInput.files[0])};
+byId('sample').onclick=()=>{
+ const src=samplePhotos[samplesUsed];if(!src)return;
+ const bytes=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0));
+ openPhoto(new File([bytes],'sample.jpg',{type:'image/jpeg'}),{sample:true});
+};
+// Photos can also be dropped or pasted anywhere on the page.
+const photoIn=list=>[...list||[]].find(file=>file.type.startsWith('image/'));
+addEventListener('dragover',event=>{if([...event.dataTransfer.types].includes('Files'))event.preventDefault()});
+addEventListener('drop',event=>{
+ if(![...event.dataTransfer.types].includes('Files'))return;
+ event.preventDefault();const file=event.dataTransfer.files[0];
+ if(file && !reviewing() && !byId('count-view').hidden)openPhoto(file);
+});
+addEventListener('paste',event=>{const file=photoIn(event.clipboardData?.files);if(file && !reviewing() && !byId('count-view').hidden)openPhoto(file)});
+async function openPhoto(file,options){
  const id=startScan('Opening photo…');
  if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>20*1024*1024){
   stopScan('Choose a JPEG, PNG or WebP photo up to 20 MB.');return;
@@ -270,48 +292,76 @@ fileInput.onchange=async()=>{
   await source.decode();
   await pageParsed;
   if(id!==version)return;
-  const ratio=source.naturalHeight/source.naturalWidth;
-  if(ratio>3 || ratio<1/3 || source.naturalHeight*source.naturalWidth>48000000){
+  const w=source.naturalWidth,h=source.naturalHeight;
+  if(h/w>3 || h/w<1/3 || w*h>48000000){
    stopScan('Choose a less extreme crop or a photo under 48 megapixels.');return;
   }
-  // Snapshot a single frame, including for animated WebP files.
-  stage.classList.add('photo');mode='photo';
-  view.width=800;view.height=Math.round(800*ratio);
-  ctx.drawImage(source,0,0,view.width,view.height);
-  paint([]);scanPhoto();
+  await showStill(id,source,w,h,options);
  }catch(e){
   if(id===version)stopScan('This photo could not be opened. Try another JPEG, PNG or WebP.');
  }finally{URL.revokeObjectURL(url)}
+}
+// Hold one frame for review. The full-size pixels are kept: the serials need them.
+async function showStill(id,source,w,h,options){
+ const scale=Math.min(1,4096/Math.max(w,h));
+ const still=window.createImageBitmap?await createImageBitmap(source,{resizeWidth:Math.round(w*scale),resizeHeight:Math.round(h*scale),resizeQuality:'high'}):source;
+ if(id!==version){still.close?.();return}
+ photoSource=still;stillOptions=options;
+ stage.classList.add('photo');mode='photo';
+ view.width=800;view.height=Math.round(800*h/w);
+ ctx.drawImage(source,0,0,view.width,view.height);
+ paint([]);scanPhoto();
+}
+byId('shutter').onclick=async()=>{
+ if(mode!=='camera' || !video.videoWidth)return;
+ const w=video.videoWidth,h=video.videoHeight,frame=document.createElement('canvas');frame.width=w;frame.height=h;
+ frame.getContext('2d').drawImage(video,0,0);
+ const id=startScan('Reading photo…');
+ try{await pageParsed;await showStill(id,frame,w,h)}catch(e){if(id===version)stopScan('That photo did not work. Try again.')}
 };
+function liveControls(){drawTally();byId('totalLabel').textContent=sampleScene?'Sample in view':'In view now';byId('running').textContent=''}
+let sampleScene=false,stillOptions;
 function scanPhoto(){
  stopCameraLoop();
  const id=++version;
- statusLine.textContent='Scanning photo…';
- function finish(hits){
+ statusLine.textContent='Finding bills…';stage.classList.add('busy');setActive(false);
+ byId('camera').hidden=byId('photo').hidden=byId('sample').hidden=true;stopButton.hidden=stopButton.disabled=false;
+ function found(hits){
   if(id!==version)return;
-  stopCameraLoop();paint(hits);
-  message.textContent=hits.some(h=>h.mirrored)?
-   'Mirrored photo detected. Outlines follow the original photo.':
-   hits.some(h=>h.accepted && h.label.includes('%'))?
-   'Percentages summarize similar matches on development photos. Individual results can be wrong.':'';
-  statusLine.textContent=hits.some(h=>h.accepted)?'Photo scanned':'No bills identified';
+  stopButton.hidden=stopButton.disabled=true;stage.classList.remove('busy');
+  statusLine.textContent=hits.some(h=>h.accepted)?'Tap a bill to change it':'No bills found';
+  beginReview(hits,stillOptions);
  }
- function fallback(){
+ function finish(){if(id===version){stopCameraLoop();finishSerials()}}
+ async function fallback(){
   if(id!==version)return;
   stopCameraLoop();
-  finish(recognize());
+  // Without workers the page itself reads the photo, pausing between bills so it can redraw.
+  if(!review){frameSource=photoSource;let hits;try{hits=recognize()}finally{frameSource=null}found(hits)}
+  for(const bill of review?.bills.slice()||[]){
+   await new Promise(done=>setTimeout(done));if(id!==version)return;
+   if(bill.serial || bill.how==='added')continue;
+   takeSerial(bill.index,photoSource.width?Serials.readBill({flat:bill.flat,value:bill.cents/100,accepted:true,mirrored:review.mirrored},photoSource,view.width,makeCanvas):null);
+  }
+  finish();
  }
  if(!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap){fallback();return}
- const bmp=createImageBitmap(view);
  let worker;
  try{worker=warmDetectors.pop() || makeDetector();dropWarm();detectors=[worker]}
- catch(e){bmp.then(b=>b.close(),()=>{});fallback();return}
+ catch(e){fallback();return}
  worker.onerror=fallback;
- worker.onmessage=({data})=>{if(data.done)finish(data.hits)};
- bmp.then(bitmap=>{
+ worker.onmessage=({data})=>{
+  if(id!==version)return;
+  if(data.hits)found(data.hits);
+  else if('serial' in data)takeSerial(data.index,data.serial);
+  else if(data.done)finish();
+ };
+ createImageBitmap(photoSource).then(bitmap=>{
   if(id!==version || !detectors.includes(worker)){bitmap.close();return}
   worker.postMessage({still:true,bitmap,width:view.width,height:view.height,thorough:thoroughScan.checked},[bitmap]);
  }).catch(fallback);
 }
-thoroughScan.onchange=()=>{if(mode==='photo')scanPhoto()};
-fitOverlay();clearView();
+// A closer look replaces the current reading, so it is only offered before any answers are given.
+thoroughScan.onchange=()=>{if(mode==='photo'){review=null;questions.dataset.key='';questions.replaceChildren();marks.replaceChildren();scanPhoto()}};
+BOX_UI
+fitOverlay();stopScan();

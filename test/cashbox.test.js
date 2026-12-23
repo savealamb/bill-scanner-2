@@ -149,12 +149,13 @@ test('planFloat matches brute-force oracle on 360 random small boxes',()=>{
  }
 });
 
-test('planFloat large case stays under 200ms',t=>{
+test('planFloat large case stays under 200 ms of CPU time',t=>{
  const c=zero();
  for(const k of keys)c[k]=500;
- const started=performance.now();
+ // CPU time, not wall time: the check has to hold on a busy machine too.
+ const started=process.cpuUsage();
  const got=planFloat(c,200000);
- const ms=performance.now()-started;
+ const used=process.cpuUsage(started),ms=(used.user+used.system)/1000;
  t.diagnostic('large planFloat '+ms.toFixed(2)+' ms');
  assert.ok(ms<200,'large planFloat took '+ms.toFixed(2)+'ms');
  assert.ok(got.leaveTotal>=200000);

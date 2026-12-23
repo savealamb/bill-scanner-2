@@ -23,7 +23,16 @@ def render():
         'WALLPAPER_JS': (HERE/'wallpaper.js').read_text(),
         'WALLPAPER_POSTER': 'data:image/webp;base64,' +
                             base64.b64encode((HERE/'twilight.webp').read_bytes()).decode(),
-        'SCANNER_UI': (HERE/'scanner.js').read_text(),
+        'CLOSE_VIEW': (HERE/'close.html').read_text(),
+        'BOX_STYLE': (HERE/'box.css').read_text(),
+        'CLOSE_STYLE': (HERE/'close.css').read_text(),
+        'CASH_BOX': (HERE/'cashbox.js').read_text(),
+        'CLOSE_UI': (HERE/'close-ui.js').read_text(),
+        'SERIAL_ENGINE': (HERE/'serials.js').read_text()+'Serials.load('+(HERE/'serial-digits.json').read_text()+
+            ',s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)));',
+        'SCANNER_UI': (HERE/'scanner.js').read_text().replace('BOX_UI', (HERE/'box-ui.js').read_text()),
+        'SAMPLE_PHOTOS': json.dumps(['data:image/jpeg;base64,'+base64.b64encode(p.read_bytes()).decode()
+                                     for p in sorted((HERE/'samples').glob('*.jpg'))]),
         'THEME_STYLE': (HERE/'themes.css').read_text(),
         'THEME_JS': (HERE/'themes.js').read_text(),
         'MODEL_JSON': json.dumps(fallback['model']),

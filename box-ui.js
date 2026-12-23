@@ -1,0 +1,283 @@
+// The cash box: review each photo, keep a running count, catch bills already counted.
+const money=(cents,options)=>CashBox.formatMoney(cents,options);
+const dollars=cents=>'$'+(cents/100).toLocaleString('en-US');
+const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
+const NOTES=[100,200,500,1000,2000,5000,10000];
+const STORE='bill-scanner-box';
+let uid=0;
+const newId=()=>Date.now().toString(36)+'-'+(uid++).toString(36);
+function make(tag,props={},...children){
+ const node=document.createElement(tag);
+ for(const [key,value] of Object.entries(props)){
+  if(key==='class')node.className=value;
+  else if(key.startsWith('on'))node[key]=value;
+  else if(value===true)node.setAttribute(key,'');
+  else if(value!==false && value!=null)node.setAttribute(key,value);
+ }
+ node.append(...children.filter(child=>child!=null));
+ return node;
+}
+
+let box=CashBox.newBox(),photos={},storing=true;
+try{
+ const saved=JSON.parse(localStorage.getItem(STORE)),clean=saved&&CashBox.validate(saved.box);
+ if(clean){
+  box=clean;
+  for(const {id} of box.handfuls){
+   const src=saved.photos?.[id];if(typeof src==='string' && src.startsWith('data:image/jpeg;base64,'))photos[id]=src;
+  }
+ }
+}catch{}
+function save(){
+ try{localStorage.setItem(STORE,JSON.stringify({box,photos}));storing=true}
+ catch{
+  // Thumbnails are the bulky part. The count itself matters more, so try again without them.
+  try{localStorage.setItem(STORE,JSON.stringify({box,photos:{}}));storing=true}catch{storing=false}
+ }
+ byId('kept').textContent=storing?'This count stays in this browser until you start a new box.':
+  'This browser is not saving the count. Finish before closing the page.';
+}
+function change(edit){edit(box);save();renderBox();CloseView.render()}
+
+// One photo under review. Nothing reaches the box until the person adds it.
+let review=null,shutterLabel='';
+const reviewing=()=>!!review;
+const counted=bill=>!bill.gone && !bill.ask && bill.repeat?.state!=='same' && bill.repeat?.state!=='ask';
+const openQuestions=()=>review.bills.filter(b=>!b.gone && (b.ask || b.repeat?.state==='ask'));
+function thumbnailOf(canvas,longest=520){
+ const scale=Math.min(1,longest/Math.max(canvas.width,canvas.height)),small=document.createElement('canvas');
+ small.width=Math.round(canvas.width*scale);small.height=Math.round(canvas.height*scale);
+ const layer=small.getContext('2d');layer.imageSmoothingQuality='high';layer.drawImage(canvas,0,0,small.width,small.height);
+ return small.toDataURL('image/jpeg',.72);
+}
+// The whole bill, even when a finger or another bill hides part of it.
+function outlineOf({box,corners,flat}){
+ if(!flat)return {box,corners};
+ const xs=flat.corners.map(p=>p[0]),ys=flat.corners.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
+ return {box:[x,y,Math.max(...xs)-x,Math.max(...ys)-y],corners:flat.corners};
+}
+function beginReview(hits,{sample=false}={}){
+ review={sample,read:0,serialsDone:false,mirrored:hits.some(h=>h.mirrored),thumb:thumbnailOf(view),
+  // Unnamed regions are usually table clutter. They are left out here; a missed bill can be added by hand.
+  bills:hits.filter(h=>h.value && NOTES.includes(h.value*100)).map((h,i)=>({
+   id:newId(),index:hits.indexOf(h),cents:h.value*100,how:'read',...outlineOf(h),flat:h.flat,down:h.flat?.kind===0,
+   ask:!h.accepted,gone:false,serial:null,repeat:null}))};
+ drawReview();
+}
+function takeSerial(index,read){
+ if(!review)return;
+ review.read=index+1;
+ const bill=review.bills.find(b=>b.index===index);
+ if(bill && read){
+  const canvas=document.createElement('canvas');canvas.width=read.picture.width;canvas.height=read.picture.height;
+  canvas.getContext('2d').putImageData(read.picture,0,0);
+  bill.serial={digits:read.text,picture:canvas.toDataURL('image/jpeg',.8)};
+  findRepeat(bill);
+ }
+ drawReview();
+}
+function finishSerials(){if(review){review.serialsDone=true;drawReview()}}
+function findRepeat(bill){
+ const digits=bill.serial?.digits;if(!digits)return;
+ const here=review.bills.find(b=>b!==bill && !b.gone && b.index<bill.index && b.serial?.digits===digits);
+ if(here){
+  bill.repeat={state:'ask',of:here.repeat?.of||here.id,place:'another outline in this photo',picture:here.serial.picture};return;
+ }
+ for(const [n,handful] of box.handfuls.entries())for(const old of handful.bills)if(old.serial?.digits===digits){
+  bill.repeat={state:'ask',of:old.repeatOf||old.id,place:'handful '+(n+1),picture:old.serial.picture};return;
+ }
+}
+
+const marks=byId('marks'),questions=byId('questions'),addButton=byId('add'),picker=byId('picker');
+function drawReview(){
+ if(!review)return;
+ paint(review.bills.filter(b=>!b.gone && b.box).map(b=>({box:b.box,corners:b.corners,accepted:counted(b),tentative:!counted(b),
+  label:dollars(b.cents)+(b.repeat?.state==='same'?' · left out':b.repeat?.state==='ask'?' · counted before?':b.ask?'?':'')})));
+ drawMarks();drawQuestions();drawTally();
+}
+function drawMarks(){
+ const focused=document.activeElement?.dataset?.bill;
+ marks.replaceChildren(...review.bills.filter(b=>!b.gone && b.box).map((b,i)=>{
+  const [x,y,w,h]=b.box,left=Math.max(0,x),top=Math.max(0,y),right=Math.min(view.width,x+w),bottom=Math.min(view.height,y+h);
+  const button=make('button',{type:'button','data-bill':b.id,'aria-label':'Bill '+(i+1)+', '+dollars(b.cents)+
+   (b.repeat?.state==='same'?', left out as a repeat':b.ask?', not sure':'')+'. Change.',onclick:()=>pick(b)});
+  button.style.cssText=`left:${100*left/view.width}%;top:${100*top/view.height}%;width:${100*Math.max(20,right-left)/view.width}%;height:${100*Math.max(20,bottom-top)/view.height}%`;
+  return button;
+ }));
+ if(focused)marks.querySelector(`[data-bill="${focused}"]`)?.focus({preventScroll:true});
+}
+// A picture of one bill, turned upright, cut from the photo on screen.
+function pictureOf(bill){
+ if(!bill.box)return null;
+ const canvas=make('canvas',{class:'cut','aria-hidden':'true'}),layer=canvas.getContext('2d');
+ canvas.width=360;
+ if(bill.corners){
+  const [a,b,,d]=bill.corners,w=Math.hypot(b[0]-a[0],b[1]-a[1]),h=Math.hypot(d[0]-a[0],d[1]-a[1]);
+  canvas.height=Math.round(360*h/w);layer.scale(360/w,360/w);layer.rotate(-Math.atan2(b[1]-a[1],b[0]-a[0]));layer.translate(-a[0],-a[1]);
+ }else{const [x,y,w,h]=bill.box;canvas.height=Math.round(360*h/w);layer.scale(360/w,360/w);layer.translate(-x,-y)}
+ layer.drawImage(view,0,0);return canvas;
+}
+function drawQuestions(){
+ const key=openQuestions().map(b=>b.id+(b.ask?'a':'r')).join();
+ // Leave the buttons alone while nothing about the questions has changed, so focus survives progress updates.
+ if(questions.dataset.key===key)return;
+ questions.dataset.key=key;
+ const next=openQuestions()[0];
+ if(!next){questions.replaceChildren();return}
+ const left=openQuestions().length,answer=(label,main,act)=>make('button',{type:'button',class:main?'main':'',onclick:()=>{act();drawReview();questions.querySelector('button')?.focus({preventScroll:true})}},label);
+ if(next.ask){
+  questions.replaceChildren(make('div',{class:'ask'},make('p',{},'Is this a '+dollars(next.cents)+' bill?'),pictureOf(next),
+   make('div',{class:'answers'},answer('Yes, '+dollars(next.cents),true,()=>{next.ask=false}),
+    make('button',{type:'button',onclick:()=>pick(next)},'Something else'))));
+ }else{
+  const strip=(label,src)=>make('figure',{},make('img',{src,alt:'Serial number, '+label}),make('figcaption',{},label));
+  questions.replaceChildren(make('div',{class:'ask'},make('p',{},'Already counted? This '+dollars(next.cents)+' has the same serial digits as '+(next.repeat.place.startsWith('another')?'':'a bill in ')+next.repeat.place+'.'),
+   strip('This photo',next.serial.picture),strip(next.repeat.place.startsWith('another')?'Same photo':next.repeat.place[0].toUpperCase()+next.repeat.place.slice(1),next.repeat.picture),
+   make('div',{class:'answers'},answer('Same bill, leave it out',true,()=>{next.repeat.state='same'}),
+    answer('Different bill, count it',false,()=>{next.repeat.state='different'}))));
+ }
+ if(left>1)questions.firstChild.append(make('p',{class:'more'},plural(left-1,'more question')+' after this'));
+}
+let picking=null;
+function pick(bill){
+ picking=bill;
+ byId('picker-title').textContent=bill.fresh?'Which bill did the scanner miss?':'What is this bill?';
+ const picture=pictureOf(bill);byId('picker-picture').replaceChildren(...(picture&&!bill.fresh?[picture]:[]));
+ for(const button of picker.querySelectorAll('[data-cents]'))button.setAttribute('aria-pressed',String(!bill.fresh && Number(button.dataset.cents)===bill.cents));
+ byId('not-a-bill').hidden=!!bill.fresh;
+ picker.showModal();
+}
+picker.addEventListener('click',event=>{if(event.target===picker)picker.close()});
+picker.addEventListener('close',()=>{
+ const bill=picking,answer=picker.returnValue;picking=null;picker.returnValue='';
+ if(!review || !bill)return;
+ const cents=Number(answer);
+ if(answer==='remove')bill.gone=true;
+ else if(NOTES.includes(cents)){
+  if(bill.fresh){delete bill.fresh;review.bills.push(bill)}
+  if(cents!==bill.cents && bill.how==='read')bill.how='fixed';
+  bill.cents=cents;bill.ask=false;
+ }
+ drawReview();
+});
+for(const button of picker.querySelectorAll('button'))button.onclick=()=>picker.close(button.dataset.cents||button.value);
+const missed=box=>({id:newId(),index:-1,cents:0,how:'added',box,corners:null,ask:false,gone:false,serial:null,repeat:null,fresh:true});
+marks.addEventListener('click',event=>{
+ if(event.target!==marks || !review)return;
+ // Give a hand-placed bill the size of its neighbours.
+ const near=review.bills.find(b=>b.box&&!b.gone)?.box,w=near?near[2]:view.width*.24,h=near?near[3]:w*.43,area=marks.getBoundingClientRect();
+ const x=(event.clientX-area.left)/area.width*view.width,y=(event.clientY-area.top)/area.height*view.height;
+ pick(missed([x-w/2,y-h/2,w,h]));
+});
+byId('add-missed').onclick=()=>pick(missed(null));
+
+function reviewCounts(){
+ const counts=new Map();
+ for(const b of review.bills)if(counted(b))counts.set(b.cents,(counts.get(b.cents)||0)+1);
+ return counts;
+}
+function chip(text,kind){return make('span',{class:kind||null},text)}
+function drawTally(){
+ const boxed=CashBox.counts(box),inBox=CashBox.noteTotal(boxed),amount=byId('amount');
+ const counts=review?reviewCounts():new Map(NOTES.map(c=>[c,boxed['n'+c]]).filter(([,n])=>n));
+ const cents=[...counts].reduce((sum,[c,n])=>sum+c*n,0),bills=[...counts].reduce((sum,[,n])=>sum+n,0);
+ byId('totalLabel').textContent=review?'This handful':'Bills in the box';
+ amount.textContent=dollars(cents);amount.classList.toggle('long',cents>=100000);
+ byId('count').textContent=bills;byId('billLabel').textContent=bills===1?'Bill':'Bills';
+ document.querySelector('.lens').classList.toggle('active',bills>0);
+ items.replaceChildren(...[...counts].sort((a,b)=>a[0]-b[0]).map(([c,n])=>chip(n+' × '+dollars(c))));
+ byId('running').textContent=review && box.handfuls.length?'In the box so far: '+dollars(inBox):'';
+ readout.textContent=(review?'This handful: ':'Bills in the box: ')+dollars(cents)+', '+plural(bills,'bill');
+ speechText=(review?'This handful, ':'Bills in the box, ')+(cents/100)+' US dollar'+(cents===100?'':'s')+'. '+
+  [...counts].sort((a,b)=>a[0]-b[0]).map(([c,n])=>n+' '+c/100+' dollar bill'+(n===1?'':'s')).join(', ')+(bills?'.':'');
+ const open=review?openQuestions().length:0,busy=review && !review.serialsDone;
+ document.body.classList.toggle('reviewing',!!review);
+ for(const id of ['camera','photo','sample'])byId(id).hidden=!!review || mode==='camera' || (id==='sample' && samplesUsed>=samplePhotos.length);
+ byId('shutter').hidden=mode!=='camera';
+ addButton.hidden=byId('discard').hidden=byId('add-missed').hidden=!review;
+ if(!review)return;
+ addButton.disabled=busy || open>0 || !bills;
+ const total=review.bills.filter(b=>b.index>=0).length;
+ addButton.textContent=busy?'Checking serials, '+Math.min(review.read,total)+' of '+total:open?plural(open,'question')+' to answer first':
+  bills?'Add '+plural(bills,'bill')+' · '+dollars(cents):'Nothing to add';
+ const seen=review.bills.filter(b=>!b.gone),read=seen.filter(b=>b.serial).length,out=seen.filter(b=>b.repeat?.state==='same').length;
+ message.textContent=busy?'':!seen.length?'No bills found. Tap a bill in the photo to add it yourself, or take another photo closer up.':
+  (out?plural(out,'repeat')+' left out. ':'')+(review.mirrored?'This photo is mirrored, so serials were not checked.':
+  read===seen.length?'Every serial was checked for repeats.':
+  'Serials checked on '+read+' of '+plural(seen.length,'bill')+'. '+unread(seen));
+}
+// Say why a serial is missing, since the person can fix it.
+function unread(seen){
+ const down=seen.filter(b=>b.down && !b.serial).length,rest=seen.filter(b=>!b.down && !b.serial).length;
+return (down?plural(down,'bill is','bills are')+' face down. ':'')+(rest?plural(rest,'serial is','serials are')+' covered or unclear. ':'')+
+  'To check for repeats, retake the photo with '+(down?'every bill face up.':'the serials showing.');
+}
+addButton.onclick=()=>{
+ const bills=review.bills.filter(b=>!b.gone).map(b=>({id:b.id,cents:b.cents,how:b.how,serial:b.serial,repeatOf:b.repeat?.state==='same'?b.repeat.of:null}));
+ const id=newId(),thumb=review.thumb,added=bills.filter(b=>!b.repeatOf);
+ if(review.sample)samplesUsed++;
+ review=null;
+ if(!box.createdAt)box.createdAt=new Date().toISOString();
+ photos[id]=thumb;stopScan();
+ change(b=>b.handfuls.push({id,at:new Date().toISOString(),bills}));
+ announce.textContent='Added '+plural(added.length,'bill')+'. Bills in the box: '+dollars(CashBox.noteTotal(CashBox.counts(box)))+'.';
+ (byId('camera').hidden?byId('photo'):byId('camera')).focus({preventScroll:true});
+};
+byId('discard').onclick=()=>{stopScan('Photo discarded. Nothing was added.')};
+
+// Counted handfuls. Removing one can be undone until the next change.
+let undo=null;
+function drawHandfuls(){
+ const list=byId('handfuls');byId('handful-section').hidden=!box.handfuls.length && !undo;
+ list.replaceChildren(...box.handfuls.map((handful,n)=>{
+  const kept=handful.bills.filter(b=>!b.repeatOf),sum=kept.reduce((s,b)=>s+b.cents,0),out=handful.bills.length-kept.length;
+  const name='Handful '+(n+1);
+  return make('li',{},photos[handful.id]?make('img',{src:photos[handful.id],alt:''}):make('span',{class:'no-photo'}),
+   make('div',{},make('strong',{},name),make('span',{class:'sum'},dollars(sum)),
+    make('span',{},plural(kept.length,'bill')+(out?', '+plural(out,'repeat')+' left out':''))),
+   make('button',{type:'button','aria-label':'Remove handful '+(n+1),onclick:()=>removeHandful(handful.id)},'Remove'));
+ }));
+ byId('undo').hidden=!undo;byId('to-close').hidden=!box.handfuls.length || !!review;
+}
+function removeHandful(id){
+ const index=box.handfuls.findIndex(h=>h.id===id),gone=box.handfuls[index],ids=new Set(gone.bills.map(b=>b.id)),links=[];
+ // A repeat elsewhere whose original has just been removed becomes the counted one.
+ change(b=>{
+  b.handfuls.splice(index,1);const heir=new Map();
+  for(const h of b.handfuls)for(const bill of h.bills)if(ids.has(bill.repeatOf)){
+   links.push([bill,bill.repeatOf]);
+   if(heir.has(bill.repeatOf))bill.repeatOf=heir.get(bill.repeatOf);
+   else{heir.set(bill.repeatOf,bill.id);bill.repeatOf=null}
+  }
+ });
+ undo=()=>{for(const [bill,of] of links)bill.repeatOf=of;box.handfuls.splice(index,0,gone)};
+ drawHandfuls();announce.textContent='Handful '+(index+1)+' removed.';byId('undo').focus();
+}
+byId('undo').onclick=()=>{const restore=undo;undo=null;change(restore);announce.textContent='Handful restored.'};
+function renderBox(){
+ undo=null;drawHandfuls();if(!review && mode!=='camera')drawTally();
+ const total=CashBox.total(CashBox.counts(box)),any=box.handfuls.length||total;
+ byId('new-box').hidden=!any;
+}
+const fresh=byId('fresh');
+byId('new-box').onclick=()=>fresh.showModal();
+for(const button of fresh.querySelectorAll('button'))button.onclick=()=>fresh.close(button.value);
+fresh.addEventListener('close',()=>{
+ if(fresh.returnValue!=='clear')return;fresh.returnValue='';
+ samplesUsed=0;photos={};stopScan();box=CashBox.newBox();save();renderBox();CloseView.render();showStep('count');
+ announce.textContent='New box started.';
+});
+
+// Two steps on one page.
+function showStep(step){
+ const closing=step==='close';
+ if(closing && (review || mode!=='idle')){review=null;stopScan()}
+ document.querySelector('#count-view').hidden=closing;byId('close-view').hidden=!closing;
+ for(const [id,on] of [['go-count',!closing],['go-close',closing]])if(on)byId(id).setAttribute('aria-current','step');else byId(id).removeAttribute('aria-current');
+ if(!closing)fitOverlay();else CloseView.render();
+ scrollTo({top:0});
+}
+byId('go-count').onclick=()=>showStep('count');
+byId('go-close').onclick=byId('to-close').onclick=()=>showStep('close');
+CloseView.init({getBox:()=>box,change,photoOf:id=>photos[id]||null,goCount:()=>showStep('count')});
+save();renderBox();

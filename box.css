@@ -1,0 +1,76 @@
+/* Two steps, the review of one photo, and the running list. */
+.steps { display: flex; gap: 4px; padding-left: 18px; border-left: 1px solid var(--rule) }
+.steps button { min-height: 44px; padding: 0 13px; font-size: 15px; color: var(--muted); border-bottom: 2px solid transparent }
+.steps button[aria-current] { color: var(--ink); border-bottom-color: currentColor }
+
+#marks { position: absolute; inset: 0; z-index: 2; display: none }
+.reviewing #marks { display: block; cursor: copy }
+#marks button { position: absolute; min-height: 0; border-radius: 4px; background: none }
+#marks button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px #04261e }
+.stage.busy::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 34%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, #8ff4d42e 85%, #8ff4d4a6); animation: sweep 1.7s cubic-bezier(.5,.05,.5,.95) infinite alternate;
+}
+@keyframes sweep { from { transform: translateX(-100%) } to { transform: translateX(294%) } }
+
+#running { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 9px }
+#running:empty, #questions:empty { display: none }
+.reviewing .toggle { display: none }
+.ask { border: 1px solid var(--rule); border-left: 3px solid var(--ask, #a86418); border-radius: 4px; padding: 13px 14px 14px }
+.ask p { margin: 0 0 10px; font-size: 15px; font-weight: 550; line-height: 1.4 }
+.ask .cut { width: 100%; max-height: 132px; object-fit: contain; object-position: left; margin-bottom: 11px; border-radius: 3px }
+.ask figure { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 10px; margin: 0 0 6px }
+.ask img { width: 100%; height: auto; display: block; border-radius: 2px }
+.ask figcaption { font-size: 13px; color: var(--muted) }
+.answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px }
+.answers button, dialog button, #undo, #handfuls button {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 6px; font-size: 15px;
+}
+.answers button { flex: 1 1 auto }
+.answers .main, #add, #shutter { color: #fffef2; background: var(--ink); font-weight: 650 }
+.ask .more { margin: 10px 0 0; font-size: 13px; font-weight: 400; color: var(--muted) }
+#add:disabled { opacity: 1; background: transparent; color: var(--muted); border-style: dashed }
+
+#handful-section { padding: 22px 0 24px; border-bottom: 1px solid var(--rule) }
+h2 { font: 500 23px/1.25 var(--display); margin: 0 0 12px }
+#handfuls { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 315px), 1fr)); gap: 0 var(--pad) }
+#handfuls li { display: flex; align-items: center; gap: 13px; padding: 10px 0; border-top: 1px solid var(--rule) }
+#handfuls img, .no-photo { width: 84px; height: 60px; object-fit: cover; border-radius: 3px; flex: none; background: #19634c18 }
+#handfuls div { display: grid; grid-template-columns: 1fr auto; flex: 1; gap: 1px 10px; font-size: 14px; color: var(--muted); min-width: 0 }
+#handfuls strong { color: var(--ink); font-size: 15px; font-weight: 600 }
+#handfuls .sum { color: var(--ink); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums }
+#handfuls div span:last-child { grid-column: 1/-1 }
+#handfuls button { font-size: 13px; padding: 0 11px; border-color: var(--rule); color: var(--muted) }
+#undo { margin-top: 12px }
+#new-box { min-height: 34px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+
+dialog {
+  width: min(410px, calc(100vw - 28px)); border: 0; border-radius: 12px; padding: 22px 22px 20px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 24px 70px #00140ec9;
+}
+dialog::backdrop { background: #02150fa8 }
+dialog p { margin: 0 0 16px; line-height: 1.5 }
+#picker-picture:empty { display: none }
+#picker-picture canvas { max-height: 160px; object-fit: contain; object-position: left; margin-bottom: 14px }
+.values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px }
+.values button { min-height: 52px; padding: 0; font: 500 21px/1 var(--display) }
+.values button[aria-pressed="true"] { background: var(--ink); color: #fffef2 }
+.row { display: flex; gap: 8px; margin-top: 14px }
+.row button { flex: 1; font-size: 14px }
+dialog .danger { color: #fffef2; background: #832f1e; border-color: #832f1e }
+@media (max-width: 760px) {
+  .bar { flex-wrap: wrap; row-gap: 6px !important }
+  .steps { order: 3; flex: 1 0 100%; padding: 0; border: 0 }
+  .steps button { flex: 1 }
+  .reviewing .actions { grid-template-columns: 1fr 1fr }
+  #add, #sample { grid-column: 1/-1 }
+}
+@media (prefers-reduced-motion: reduce) { .stage.busy::after { animation: none; width: 100%; background: #8ff4d414 } }
+/* The photo keeps its own shape beside a long list of questions. */
+.finder { align-self: start }
+.reviewing #demo, .sheet:has(.busy) #demo { display: none }
+.reviewing .actions { grid-template-columns: 1fr 1fr }
+.reviewing #add { grid-column: 1/-1 }
+.reviewing #add-missed, .reviewing #discard { min-height: 46px; font-size: 14px; padding: 5px }
+:root .finder #message { color: #f0ecd8; background: none; border: 0; border-top: 1px solid #ffffff24; padding: 11px 16px 13px; line-height: 1.45 }
+#to-close { margin-top: 16px; min-height: 48px; padding: 0 20px; border: 1px solid var(--ink); border-radius: 7px; font-size: 15px; font-weight: 650 }

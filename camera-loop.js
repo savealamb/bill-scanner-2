@@ -181,8 +181,13 @@ function makeDetector(){
   if(data.banks){bankText=data.banks;initMainBanks();postMessage({ready:true});return}
   const {bitmap,width,height,thorough,phase}=data;
   view.width=width;view.height=height;ctx.drawImage(bitmap,0,0,width,height);
-  thoroughScan.checked=thorough;frameSource=data.still?null:bitmap;
-  postMessage({hits:data.still?recognize():cameraScan(phase),done:true});
+  thoroughScan.checked=thorough;frameSource=bitmap;
+  if(data.still){
+   const hits=recognize();postMessage({hits});
+   // Bills appear first. Serials follow one at a time so the page can show progress.
+   hits.forEach((hit,index)=>postMessage({serial:Serials.readBill(hit,bitmap,width,makeCanvas),index}));
+   postMessage({done:true});
+  }else postMessage({hits:cameraScan(phase),done:true});
   frameSource=null;bitmap.close();
  };`;
  const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
