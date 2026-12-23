@@ -3,7 +3,7 @@
 const Serials=(()=>{
  // Flattened bills are 1200 px long. One digit advances about 23.5 px at that size.
  const WIDTH=1200,HEIGHT=510,PITCH=23.6;
- const CLEAR={score:.80,digit:.62,lead:.05},HIDDEN=.5,BOTH={agree:6,score:.60,lead:.04};
+ const CLEAR={score:.80,digit:.62,lead:.05},HIDDEN=.5,BOTH={agree:6,score:.60,lead:.04},APART={one:.55,both:.2};
  // Where the serials sit, padded for creased or slightly misplaced bills.
  const ZONES={
   upperRight:[690,56,420,190],lowerLeft:[90,280,400,160],
@@ -125,7 +125,7 @@ const Serials=(()=>{
  // Lay the two copies over each other: each digit is the one both copies support best, and each
  // copy may be off by one place. Digits that only one copy shows clearly still count.
  function fuse(a,b){
-  let best=null;
+  let best=null;const totals=new Map();
   for(const p of a.options)for(const q of b.options){
    const digits=p.digits.map((u,i)=>{
     const v=q.digits[i];
@@ -136,25 +136,29 @@ const Serials=(()=>{
     return {digit:top,score:sums[top],lead:sums[top]-sums[second],same:(u.digit===top)+(v.digit===top)};
    });
    const total=8*mean(digits)+2*least(digits)-p.cost-q.cost;
-   if(!best||total>best.total)best={total,digits,a:p,b:q};
+   const text=digits.map(d=>d.digit).join('');totals.set(text,Math.max(total,totals.get(text)??-Infinity));
+   if(!best||total>best.total)best={total,text,digits,a:p,b:q};
   }
+  totals.delete(best.text);
   const {digits}=best;
-  return {text:digits.map(d=>d.digit).join(''),score:mean(digits),lead:Math.min(...digits.map(d=>d.lead)),
+  return {text:best.text,margin:best.total-Math.max(...totals.values()),score:mean(digits),lead:Math.min(...digits.map(d=>d.lead)),
    agree:digits.filter(d=>d.same===2).length,a:best.a,b:best.b,digits};
  }
  // A reading is trusted when both copies support it, or when one copy is clear by itself.
- const clear=z=>z&&z.score>=CLEAR.score&&least(z.digits)>=CLEAR.digit&&Math.min(...z.digits.map(d=>d.lead))>=CLEAR.lead;
+ // Either way the same row read one place over must fit worse by a margin, or a letter may have passed for a digit.
+ const margin=z=>z.options[0].quality-Math.max(...z.options.filter(o=>o.digits.map(d=>d.digit).join('')!==z.text).map(o=>o.quality));
+ const clear=z=>z&&margin(z)>=APART.one&&z.score>=CLEAR.score&&least(z.digits)>=CLEAR.digit&&Math.min(...z.digits.map(d=>d.lead))>=CLEAR.lead;
  function decide(a,b){
   if(a&&b){
    const both=fuse(a,b);
-   if(both.agree>=BOTH.agree&&both.score>=BOTH.score&&both.lead>=BOTH.lead){
+   if(both.agree>=BOTH.agree&&both.score>=BOTH.score&&both.lead>=BOTH.lead&&both.margin>=APART.both){
     const [zone,used]=a.score>=b.score?[a,both.a]:[b,both.b];
-    return {...zone,text:both.text,digits:used.digits,score:both.score,both:true};
+    return {...zone,text:both.text,digits:used.digits,score:both.score,margin:both.margin,both:true};
    }
   }
   const good=[a,b].filter(clear);
   if(good.length===2&&a.text!==b.text)return null; // Two clear copies that disagree cannot both be this bill's serial.
-  return good.length?{...good[0],both:false}:null;
+  return good.length?{...good[0],margin:margin(good[0]),both:false}:null;
  }
  // Flatten the two serial areas of one bill from the full-size photo and read them.
  function readBill(hit,source,viewWidth,makeCanvas){
@@ -177,7 +181,7 @@ const Serials=(()=>{
   const xs=read.digits.map(q=>q.at[0]),ys=read.digits.map(q=>q.at[1]);
   const x0=Math.max(0,Math.min(...xs)-66),y0=Math.max(0,Math.min(...ys)-7);
   const w=Math.min(read.layer.canvas.width,Math.max(...xs)+gw+40)-x0,h=Math.min(read.layer.canvas.height,Math.max(...ys)+gh+7)-y0;
-  return {text:read.text,both:read.both,score:read.score,picture:read.layer.getImageData(x0,y0,w,h)};
+  return {text:read.text,both:read.both,score:read.score,margin:read.margin,picture:read.layer.getImageData(x0,y0,w,h)};
  }
  return {decide,fuse,readBill,WIDTH,HEIGHT,ZONES,zonesFor,load,readZone};
 })();

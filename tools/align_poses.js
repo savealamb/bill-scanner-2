@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path'),Prints=require('../prints.js');
 const read=name=>JSON.parse(fs.readFileSync(path.join(__dirname,'..',name)));
 const decode=s=>Buffer.from(s,'base64');
 // The first 47 faces of the main bank are the US Currency Education Program drawings.
-const DESIGNS=47,NEEDED=9;
+const DESIGNS=47,NEEDED=9,LONG=.429;
 const OLDER=new Set([1,3,6,8,12,14,16,22,24,26,34,36,42,44]),CURRENT=new Set([4,10,18,20,28,30,32,38,40,46]);
 const main=read('prints-model.json'),known=new Map();
 for(let face=0;face<DESIGNS;face++)known.set(face,{face,map:[1,0,0,1,0,0]});
@@ -28,6 +28,14 @@ function place(views,db,ids,need){
 }
 const pack=({face,map})=>[OLDER.has(face)?1:CURRENT.has(face)?2:0,...map.map(v=>+v.toFixed(4))];
 const designs=main.filter(row=>row[3]<DESIGNS),drawn=Prints.index(designs,decode,{dense:true,keyBits:12}),drawnIds=[...byFace(designs).keys()];
+// Eight close-up crops share too few marks with any one placed view. Their corners were measured instead:
+// 404, 627, 628 and 666 from all three sizes of the crop matched together, the rest from development photos
+// in which a placed view matched the same bill. Top left, top right, bottom right, bottom left, in crop widths.
+const MEASURED={
+ 385:[2,[-1.255,-.599],[.976,.636],[.351,1.565],[-1.881,.329]],404:[0,[.946,.658],[-.349,1.602],[-.816,1.034],[.479,.09]],
+ 405:[1,[2.673,.157],[.397,.552],[.19,-.363],[2.466,-.758]],609:[2,[.599,.682],[-1.06,-.47],[-.565,-1.182],[1.093,-.029]],
+ 620:[2,[.491,-1.502],[1.015,.537],[.158,.626],[-.366,-1.413]],627:[2,[1.044,.313],[.343,.997],[.021,.678],[.722,-.006]],
+ 628:[2,[.911,.947],[-.013,.317],[.257,-.08],[1.181,.551]],666:[2,[.11,-.006],[1.052,.182],[.976,.595],[.034,.408]]};
 const out={main:{},small:{},search:{}};
 const faces=byFace(main.filter(row=>row[0]<=100));
 for(const [id,views] of faces)if(id>=DESIGNS){const hit=place(views,drawn,drawnIds,NEEDED);if(hit)known.set(id,hit)}
@@ -38,6 +46,8 @@ for(let round=0;round<2;round++){
  for(const [id,hit] of found)known.set(id,hit);
 }
 for(const [id,hit] of [...known].sort((a,b)=>a[0]-b[0]))out.main[id]=pack(hit);
+for(const [id,[kind,o,a,,d]] of Object.entries(MEASURED))if(!out.main[id])
+ out.main[id]=[kind,a[0]-o[0],a[1]-o[1],(d[0]-o[0])/LONG,(d[1]-o[1])/LONG,...o].map(v=>+v.toFixed(4));
 for(const [name,file] of [['small','camera-prints.json'],['search','search-model.json']])
  for(const [id,views] of byFace(read(file))){const hit=place(views,drawn,drawnIds,NEEDED);if(hit)out[name][id]=pack(hit)}
 fs.writeFileSync(process.argv[2]||path.join(__dirname,'..','poses.json'),JSON.stringify(out));

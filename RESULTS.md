@@ -28,8 +28,22 @@ Median time per photo was 8 seconds on a busy two-core computer.
 - **1 serial belonged to a bill the scanner missed.**
 - **6 bills were outlined twice.** The total is then too high until you tap the extra outline and choose **Not a bill**. This is the failure to watch for.
 
+## After the fix
+This page is a later build. Two of the faults above had a known cause, so they were fixed and the same 300 photos were run again. The photos were no longer unseen, so read this as a check of the fix, not as a second test.
+
+| Same 300 photos | Unseen test | After the fix |
+| --- | ---: | ---: |
+| Serials read correctly, of 141 | 124 | **133** |
+| Serials read wrongly | 0 | 0 |
+| Bills outlined with the right value, of 234 | 231 | 231 |
+| Extra outlines | 6 | **0** |
+
+- The eight close-up reference pictures of today's bills now have a known place on the bill.
+- Two outlines that cover the same bill become one.
+- A serial that would read almost as well one place to the side is now left blank. Before that change, 2 of 205 readings on the photos used for building were wrong this way, a letter taken for a digit. The build that was tested made the same two mistakes. An earlier edition of this page said there were none. After the fix it reads 198 on those photos, all correct by eye. It gave up 5 correct readings to be rid of the 2 wrong ones.
+
 ## What this means for repeats
-A repeat is caught only when both photos of the bill are read. If misses are unrelated, 88% twice is about 77%: roughly three in four face-up bills photographed twice would be caught. That is arithmetic, not a separate test. The December version caught none, because it read no serials and remembered nothing.
+A repeat is caught only when both photos of the bill are read. If misses are unrelated, the unseen test's 88% twice is about 77%: roughly three in four face-up bills photographed twice would be caught. That is arithmetic, not a separate test. The December version caught none, because it read no serials and remembered nothing.
 
 A bill lying face down cannot be checked. The page says how many serials it could not check.
 
@@ -37,5 +51,4 @@ A bill lying face down cannot be checked. The page says how many serials it coul
 - The 124 readings come from 14 different bills photographed again and again, not 124 different bills.
 - The reference pictures from December were partly made from this same public set. So **finding** bills here is not an independent test. **Reading serials** is: the digit shapes and all settings came from other sessions.
 - Finding bills works as it did in December. See [RESULTS-SCANNER.md](RESULTS-SCANNER.md).
-- On the photos used while building the reader, it read 180 of 205 face-up bills it had located, none wrongly.
 - Nobody has yet used it at a real event, and it has not been tried on a physical phone's camera with real bills.

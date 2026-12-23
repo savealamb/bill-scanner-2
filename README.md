@@ -10,6 +10,10 @@ One offline web page. It outlines and adds up US bills, keeps a running total, r
 | --- | --- |
 | ![Coins, over or short, and the float split](docs/close.jpg) | ![The same question on a phone](docs/phone.jpg) |
 
+The same two photos in the 13 December version and now:
+
+![December forgets the first photo; now both photos make one count of $21](docs/before-and-now.jpg)
+
 New in this version: [PATCH-NOTES.md](PATCH-NOTES.md). How well it works: [RESULTS.md](RESULTS.md). How to use it: [START.md](START.md).
 
 It comes in four switchable styles. Banknote is the default.

@@ -22,6 +22,7 @@ The first version could tell you what was in front of the camera. Then the numbe
 
 ## Fixed
 - The scanner now knows a bill's face from its back. If a serial cannot be checked because the bill is face down, it says so.
+- One bill is no longer outlined twice in the cases we found.
 
 ## Still true
 It reads US bills from $1 to $100, cannot spot a fake, and can be wrong. You have the last word on every bill.

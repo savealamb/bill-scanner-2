@@ -34,6 +34,12 @@ with sync_playwright() as pw:
         page.evaluate('n=>pick(review.bills[n])', n)
         page.click(what)
         settle()
+    def new_box():
+        page.click('#new-box'); page.click('#fresh button[value=clear]')
+        # This dialog too answers a moment after it closes. An empty box means it has.
+        while page.evaluate('box.handfuls.length>0||document.querySelector("#fresh").open'):
+            page.wait_for_timeout(20)
+        page.wait_for_timeout(100)
     focused = lambda: page.evaluate("document.activeElement.id||document.activeElement.textContent")
 
     page.evaluate(SETUP)
@@ -46,7 +52,7 @@ with sync_playwright() as pw:
     add.click()
     page.reload()
     check('the total is the same after a reload', amount() == '$6', amount())
-    page.click('#new-box'); page.click('#fresh button[value=clear]')
+    new_box()
 
     page.evaluate(SETUP)
     choose(0, '#not-a-bill')
@@ -77,8 +83,34 @@ with sync_playwright() as pw:
     page.evaluate("stage.classList.add('busy');stopScan()")
     check('stopping clears the reading sweep', page.locator('.stage.busy').count() == 0)
     page.click('#go-close'); page.fill('#close-start', 'abc')
-    page.click('#go-count'); page.click('#new-box'); page.click('#fresh button[value=clear]'); page.click('#go-close')
+    page.click('#go-count'); new_box(); page.click('#go-close')
     check('a new box forgets a mistyped amount', page.input_value('#close-start') == '', page.input_value('#close-start'))
+    # Two outlines of one bill become one; two bills lying close together stay two.
+    twins = page.evaluate('''()=>{
+      const hit=(value,support,x,y,w=300)=>{const h=w*.429,corners=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+        return {value,support,accepted:true,box:[x,y,w,h],corners,flat:{kind:1,corners}}};
+      const left=(...hits)=>settle(hits).map(h=>h.value+':'+h.support).join(' ');
+      return {same:left(hit(1,9,110,104),hit(1,30,100,100)),fanned:left(hit(1,30,100,100),hit(1,20,175,100)),
+        tiny:left(hit(50,30,100,100),hit(5,8,180,130,120)),stronger:left(hit(50,8,100,100),hit(5,30,180,130,120)),
+        across:left(hit(50,30,100,100),hit(5,8,340,130,120)),values:left(hit(5,30,100,100),hit(10,20,110,104))}}''')
+    check('a second outline on the same bill is dropped', twins['same'] == '1:30', twins)
+    check('fanned bills of one value stay two', twins['fanned'] == '1:30 1:20', twins)
+    check('a tiny bill inside a surer one is dropped', twins['tiny'] == '50:30', twins)
+    check('a surer small bill is never dropped', twins['stronger'] == '50:8 5:30', twins)
+    check('a small bill over the edge of another stays', twins['across'] == '50:30 5:8', twins)
+    check('two values in one place both stay for you to judge', twins['values'] == '5:30 10:20', twins)
+    # A row that reads almost as well one place over is left blank, not guessed.
+    reads = page.evaluate('''()=>{
+      const option=(text,quality)=>({quality,cost:0,digits:[...text].map(c=>({digit:+c,score:.9,lead:.4,at:[0,0],
+        scores:Array.from({length:10},(_,d)=>d===+c?.9:.5)}))});
+      const zone=(...options)=>({text:options[0].digits.map(d=>d.digit).join(''),digits:options[0].digits,score:.9,options});
+      const read=(a,b)=>Serials.decide(a,b)?.text||null;
+      return {close:read(zone(option('11627475',7.1),option('16274754',6.7)),null),
+        clear:read(zone(option('16274786',7.1),option('62747861',5.5)),null),
+        both:read(zone(option('04484477',7),option('44844778',6.8)),zone(option('04484477',7),option('44844778',6.8)))}}''')
+    check('a serial that fits one place over is left blank', reads['close'] is None, reads)
+    check('a serial with no close rival is read', reads['clear'] == '16274786', reads)
+    check('two copies one place apart tie, so nothing is guessed', reads['both'] is None, reads)
     check('no page errors', not errors, errors)
     browser.close()
 sys.exit(bool(fails))
