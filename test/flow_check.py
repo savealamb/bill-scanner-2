@@ -179,14 +179,7 @@ def pdf_text_pages(path):
     try:
         import pypdf
     except Exception:
-        extra = '/home/opc/.local/lib/python3.9/site-packages'
-        if not Path(extra).exists():
-            return None
-        sys.path.append(extra)
-        try:
-            import pypdf
-        except Exception:
-            return None
+        return None
     try:
         reader = pypdf.PdfReader(str(path))
         return [page.extract_text() or '' for page in reader.pages]
