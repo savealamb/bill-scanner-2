@@ -27,6 +27,7 @@ def embed(page):
         'SEARCH_BANK': (HERE/'search-model.json').read_text(),
         'RESCUE_ENGINE': (HERE/'rescue.js').read_text() if policy.get('rescue') else '',
         'SCAN_POLICY': json.dumps(policy),
+        'REFERENCE_POSES': (HERE/'poses.json').read_text(),
         'PRINT_ENGINE': script,
         'PRINT_BANK': (HERE/'prints-model.json').read_text(),
         'PRINT_RATE': json.dumps(json.loads((HERE/'scene-calibration.json').read_text())),

@@ -106,7 +106,7 @@ const Prints = (() => {
   }
   return points;
  }
- function index(model,decode,{dense=false,keyBits=16}={}){
+ function index(model,decode,{dense=false,keyBits=16,poses}={}){
   // Each stored feature is x, y, orientation step and a 32-byte descriptor.
   const total=model.reduce((n,row)=>n+Math.ceil(row[2].length*.75/35),0),refs=[];
   const desc=new Uint8Array(total*32),xy=new Uint8Array(total*2),owner=new Uint16Array(total),size=new Uint16Array(total),turn=new Uint8Array(total);let count=0;
@@ -115,7 +115,7 @@ const Prints = (() => {
    const bytes=decode(encoded);
    // Views of one source face share its normalized coordinates, so their matches pool.
    const key=face===undefined?'view'+refs.length:face;
-   if(!faces.has(key)){faces.set(key,refs.length);refs.push({value,ratio})}
+   if(!faces.has(key)){faces.set(key,refs.length);refs.push({value,ratio,pose:poses?.[face]})}
    const r=faces.get(key);
    for(let off=0;off+35<=bytes.length;off+=35){
     const idx=count++;
@@ -214,6 +214,17 @@ const Prints = (() => {
   const a=dot/den,b=cross/den;
   return [a,b,-b,a,su-a*sx+b*sy,sv-b*sx-a*sy];
  }
+ // Where the whole bill lies, from the known placement of a reference on the official design.
+ // kind: 0 face down, 1 face up in the older layout, 2 face up in the current layout.
+ const LONG=.429;
+ function layout({pose,ratio},[a,b,,d]){
+  if(!pose)return null;
+  const [kind,m0,m1,m2,m3,m4,m5]=pose;
+  return {kind,corners:[[0,0],[1,0],[1,LONG],[0,LONG]].map(([u,v])=>{
+   const x=m0*u+m2*v+m4,y=(m1*u+m3*v+m5)/ratio;
+   return [a[0]+(b[0]-a[0])*x+(d[0]-a[0])*y,a[1]+(b[1]-a[1])*x+(d[1]-a[1])*y];
+  })};
+ }
  function locate(db,query,opt={}){
   // need: agreeing features for a counted match. weak: a lower floor for matches reported as
   // tentative. Rare high denominations always need nine. A feature only supports a pose whose
@@ -294,7 +305,7 @@ const Prints = (() => {
     const span=[Math.min(...xs),Math.min(...ys)/ratio,Math.max(...xs),Math.max(...ys)/ratio];
     if(span[2]-span[0]<.20||span[3]-span[1]<.10)continue;
     const [a,b,c,d,tx,ty]=map;
-    candidates.push({value,support,span,weak:support.length<need,corners:[[tx,ty],[tx+a,ty+b],[tx+a+c*ratio,ty+b+d*ratio],[tx+c*ratio,ty+d*ratio]]});
+    candidates.push({ref:id,value,support,span,weak:support.length<need,corners:[[tx,ty],[tx+a,ty+b],[tx+a+c*ratio,ty+b+d*ratio],[tx+c*ratio,ty+d*ratio]]});
    }
   }
   const result=[];
@@ -302,7 +313,7 @@ const Prints = (() => {
    const center=hit.corners.reduce(([x,y],p)=>[x+p[0]/4,y+p[1]/4],[0,0]);
    const radius=Math.hypot(hit.corners[0][0]-hit.corners[1][0],hit.corners[0][1]-hit.corners[1][1])*.25;
    if(result.some(other=>Math.hypot(other.center[0]-center[0],other.center[1]-center[1])<Math.min(radius,other.radius)))continue;
-   result.push({value:hit.value,count:hit.support.length,weak:hit.weak,span:hit.span,anchors:hit.support.map(m=>m.q),corners:hit.corners,center,radius});
+   result.push({ref:hit.ref,value:hit.value,count:hit.support.length,weak:hit.weak,span:hit.span,anchors:hit.support.map(m=>m.q),flat:layout(db.refs[hit.ref],hit.corners),corners:hit.corners,center,radius});
   }
   return result;
  }

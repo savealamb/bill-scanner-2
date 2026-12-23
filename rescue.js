@@ -69,12 +69,13 @@ function rescueBills(existing){
   const match=Prints.locate(printDB,Prints.extract(gray,sample.width,sample.height,220),matchSearch)[0];
   if(!match)continue;
   const c=Math.cos(a),s=Math.sin(a);
-  const corners=match.corners.map(([u,v])=>{
+  const place=([u,v])=>{
    const dx=(u-sample.width/2)/factor,dy=(v-sample.height/2)/factor;
    return [x+c*dx-s*dy,y+s*dx+c*dy];
-  });
+  };
+  const corners=match.corners.map(place),flat=match.flat&&{...match.flat,corners:match.flat.corners.map(place)};
   const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]),l=Math.min(...xs),t=Math.min(...ys);
-  more.push({box:[l,t,Math.max(...xs)-l,Math.max(...ys)-t],corners,accepted:!match.weak,tentative:!!match.weak,
+  more.push({box:[l,t,Math.max(...xs)-l,Math.max(...ys)-t],corners,flat,accepted:!match.weak,tentative:!!match.weak,
     support:match.count,value:match.value,label:printLabel(match)});
  }
  return more;
