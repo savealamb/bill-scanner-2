@@ -110,7 +110,9 @@ function paint(found){
  const trace=points=>{
   ink.beginPath();points.forEach(([px,py],i)=>i?ink.lineTo(px*kx,py*ky):ink.moveTo(px*kx,py*ky));ink.closePath();
  };
- for(const {box,label,accepted,tentative,corners,seen,partial} of found){
+ // Outlines first, so no label is crossed by a neighbour's outline.
+ const labels=[];
+ for(const {box,label,accepted,tentative,corners,seen,partial,asked} of found){
   const [x,y,w,h]=box,outline=corners||[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
   const color=accepted?'#8ff4d4':'#f4d191';
   ink.fillStyle=color;
@@ -119,12 +121,15 @@ function paint(found){
   trace(outline);
   if(accepted || tentative){ink.globalAlpha=.13;ink.fill();ink.globalAlpha=1}
   // A dark outer keyline keeps the mint and gold visible over white paper.
-  ink.strokeStyle='#061a2abf';ink.lineWidth=4.5*unit;ink.stroke();
-  ink.strokeStyle=color;ink.lineWidth=2.5*unit;ink.stroke();ink.setLineDash([]);
+  ink.strokeStyle='#061a2abf';ink.lineWidth=(asked?8:4.5)*unit;ink.stroke();
+  ink.strokeStyle=color;ink.lineWidth=(asked?4.5:2.5)*unit;ink.stroke();ink.setLineDash([]);
   if(partial && seen){
    // Shade the part of the design that was actually matched.
    trace(seen);ink.globalAlpha=.22;ink.fill();ink.globalAlpha=1;ink.lineWidth=1.25*unit;ink.stroke();
   }
+  labels.push({label,partial,outline,color});
+ }
+ for(const {label,partial,outline,color} of labels){
   // Keep the label on screen when the bill runs past the frame edge.
   const part=clipPolygon(outline,viewQuad()),visible=part.length?part:outline;
   const left=Math.min(...visible.map(q=>q[0]))*kx,top=Math.min(...visible.map(q=>q[1]))*ky;

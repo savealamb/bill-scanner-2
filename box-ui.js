@@ -91,8 +91,9 @@ function findRepeat(bill){
 const marks=byId('marks'),questions=byId('questions'),addButton=byId('add'),picker=byId('picker');
 function drawReview(){
  if(!review)return;
- paint(review.bills.filter(b=>!b.gone && b.box).map(b=>({box:b.box,corners:b.corners,accepted:counted(b),tentative:!counted(b),
-  label:dollars(b.cents)+(b.repeat?.state==='same'?' · left out':b.repeat?.state==='ask'?' · counted before?':b.ask?'?':'')})));
+ const asked=openQuestions()[0];
+ paint(review.bills.filter(b=>!b.gone && b.box).map(b=>({box:b.box,corners:b.corners,accepted:counted(b),tentative:!counted(b),asked:b===asked,
+  label:dollars(b.cents)+(b.repeat?.state==='same'?' · left out':b.repeat?.state==='ask'?' · repeat?':b.ask?'?':'')})));
  drawMarks();drawQuestions();drawTally();
 }
 function drawMarks(){
@@ -131,7 +132,7 @@ function drawQuestions(){
     make('button',{type:'button',onclick:()=>pick(next)},'Something else'))));
  }else{
   const strip=(label,src)=>make('figure',{},make('img',{src,alt:'Serial number, '+label}),make('figcaption',{},label));
-  questions.replaceChildren(make('div',{class:'ask'},make('p',{},'Already counted? This '+dollars(next.cents)+' has the same serial digits as '+(next.repeat.place.startsWith('another')?'':'a bill in ')+next.repeat.place+'.'),
+  questions.replaceChildren(make('div',{class:'ask'},make('p',{},'Already counted? This '+dollars(next.cents)+' has the same serial digits as one in '+(next.repeat.place.startsWith('another')?'this photo':next.repeat.place)+'.'),
    strip('This photo',next.serial.picture),strip(next.repeat.place.startsWith('another')?'Same photo':next.repeat.place[0].toUpperCase()+next.repeat.place.slice(1),next.repeat.picture),
    make('div',{class:'answers'},answer('Same bill, leave it out',true,()=>{next.repeat.state='same'}),
     answer('Different bill, count it',false,()=>{next.repeat.state='different'}))));
@@ -190,6 +191,7 @@ function drawTally(){
  readout.textContent=(review?'This handful: ':'Bills in the box: ')+dollars(cents)+', '+plural(bills,'bill');
  speechText=(review?'This handful, ':'Bills in the box, ')+(cents/100)+' US dollar'+(cents===100?'':'s')+'. '+
   [...counts].sort((a,b)=>a[0]-b[0]).map(([c,n])=>n+' '+c/100+' dollar bill'+(n===1?'':'s')).join(', ')+(bills?'.':'');
+ byId('to-close').hidden=!!review || mode!=='idle' || !box.handfuls.length;
  const open=review?openQuestions().length:0,busy=review && !review.serialsDone;
  document.body.classList.toggle('reviewing',!!review);
  for(const id of ['camera','photo','sample'])byId(id).hidden=!!review || mode==='camera' || (id==='sample' && samplesUsed>=samplePhotos.length);
@@ -237,7 +239,7 @@ function drawHandfuls(){
     make('span',{},plural(kept.length,'bill')+(out?', '+plural(out,'repeat')+' left out':''))),
    make('button',{type:'button','aria-label':'Remove handful '+(n+1),onclick:()=>removeHandful(handful.id)},'Remove'));
  }));
- byId('undo').hidden=!undo;byId('to-close').hidden=!box.handfuls.length || !!review;
+ byId('undo').hidden=!undo;
 }
 function removeHandful(id){
  const index=box.handfuls.findIndex(h=>h.id===id),gone=box.handfuls[index],ids=new Set(gone.bills.map(b=>b.id)),links=[];
