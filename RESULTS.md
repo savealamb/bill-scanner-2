@@ -1,7 +1,7 @@
 # How well it works
 
 ## The test
-300 photos the serial reader had never seen, put through the finished page one by one, exactly as a person would open them. The build was frozen first and nothing was changed until all 300 were done. Then every photo was looked at by eye, and every serial was compared with the picture the page cut out.
+300 photos the serial reader had never seen, put through the finished page one by one, exactly as a person would open them. The build was frozen first and nothing was changed until all 300 were done. Then Claude, the AI that wrote most of this version, looked at every photo and compared every serial with the picture the page cut out. No second person has repeated the check.
 
 The photos are one session (`s3`) of a public set taken by UNC Charlotte students. 202 show US bills: on wood, blankets and carpet, in poor light, held in a hand, under pens. The other 98 show only coins and clutter.
 
