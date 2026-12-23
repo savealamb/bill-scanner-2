@@ -1,0 +1,131 @@
+<section id="close-view" aria-labelledby="close-title" hidden>
+  <div class="cv-top">
+    <h2 id="close-title">Close the box</h2>
+    <div class="cv-event">
+      <label for="close-event">Event name <span class="cv-opt">optional</span></label>
+      <input id="close-event" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Bake sale, club fair, PTA table">
+    </div>
+  </div>
+
+  <div class="cv-body">
+    <div class="cv-side">
+    <div class="cv-block cv-coins">
+      <h3 class="cv-h">Coins</h3>
+      <div class="cv-rows">
+        <div class="cv-row">
+          <label for="close-c1">1¢</label>
+          <input id="close-c1" type="text" inputmode="numeric" autocomplete="off" aria-describedby="close-c1-err">
+          <span class="cv-run" id="close-c1-run">$0.00</span>
+          <p class="cv-err" id="close-c1-err" aria-live="polite"></p>
+        </div>
+        <div class="cv-row">
+          <label for="close-c5">5¢</label>
+          <input id="close-c5" type="text" inputmode="numeric" autocomplete="off" aria-describedby="close-c5-err">
+          <span class="cv-run" id="close-c5-run">$0.00</span>
+          <p class="cv-err" id="close-c5-err" aria-live="polite"></p>
+        </div>
+        <div class="cv-row">
+          <label for="close-c10">10¢</label>
+          <input id="close-c10" type="text" inputmode="numeric" autocomplete="off" aria-describedby="close-c10-err">
+          <span class="cv-run" id="close-c10-run">$0.00</span>
+          <p class="cv-err" id="close-c10-err" aria-live="polite"></p>
+        </div>
+        <div class="cv-row">
+          <label for="close-c25">25¢</label>
+          <input id="close-c25" type="text" inputmode="numeric" autocomplete="off" aria-describedby="close-c25-err">
+          <span class="cv-run" id="close-c25-run">$0.00</span>
+          <p class="cv-err" id="close-c25-err" aria-live="polite"></p>
+        </div>
+        <div class="cv-row">
+          <label for="close-c50">50¢</label>
+          <input id="close-c50" type="text" inputmode="numeric" autocomplete="off" aria-describedby="close-c50-err">
+          <span class="cv-run" id="close-c50-run">$0.00</span>
+          <p class="cv-err" id="close-c50-err" aria-live="polite"></p>
+        </div>
+        <div class="cv-row">
+          <label for="close-c100">$1 coin</label>
+          <input id="close-c100" type="text" inputmode="numeric" autocomplete="off" aria-describedby="close-c100-err">
+          <span class="cv-run" id="close-c100-run">$0.00</span>
+          <p class="cv-err" id="close-c100-err" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="cv-block cv-money">
+      <div class="cv-field">
+        <label for="close-start">Starting cash</label>
+        <p class="cv-hint" id="close-start-hint">What was in the box before the event.</p>
+        <input id="close-start" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="close-start-hint close-start-err">
+        <p class="cv-err" id="close-start-err" aria-live="polite"></p>
+      </div>
+      <div class="cv-field">
+        <label for="close-sales">Recorded sales</label>
+        <p class="cv-hint" id="close-sales-hint">From your order sheet or till. Leave blank if you did not keep one.</p>
+        <input id="close-sales" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="close-sales-hint close-sales-err">
+        <p class="cv-err" id="close-sales-err" aria-live="polite"></p>
+      </div>
+    </div>
+
+    </div>
+    <div class="cv-side">
+    <div class="cv-result">
+      <div class="cv-cap" id="close-counted-label">Counted</div>
+      <div class="cv-amount" id="close-counted">$0.00</div>
+      <div class="cv-parts" id="close-parts">Bills $0.00 · Coins $0.00</div>
+      <dl class="cv-figs">
+        <div class="cv-fig" id="close-should-row" hidden>
+          <dt>Should be</dt>
+          <dd id="close-should">$0.00</dd>
+        </div>
+        <div class="cv-fig cv-verdict">
+          <dt id="close-diff-label">Raised</dt>
+          <dd id="close-diff">$0.00</dd>
+        </div>
+      </dl>
+      <p class="cv-note" id="close-using" hidden>Typed text marked not used is ignored. The totals still use the last good values.</p>
+    </div>
+
+    <div class="cv-block cv-leave">
+      <div class="cv-field">
+        <label for="close-leave">Leave for next time</label>
+        <p class="cv-hint" id="close-leave-hint">The float to keep in the box for the next event.</p>
+        <input id="close-leave" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="close-leave-hint close-leave-err">
+        <p class="cv-err" id="close-leave-err" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div class="cv-split" id="close-split">
+      <p class="cv-note cv-plan-note" id="close-plan-note" hidden></p>
+      <div class="cv-cols">
+        <div class="cv-col">
+          <h3 class="cv-h" id="close-leave-h">Leave in the box</h3>
+          <table class="cv-table" aria-labelledby="close-leave-h">
+            <thead><tr><th scope="col">Piece</th><th scope="col">Count</th><th scope="col">Amount</th></tr></thead>
+            <tbody id="close-leave-rows"></tbody>
+            <tfoot id="close-leave-foot"></tfoot>
+          </table>
+        </div>
+        <div class="cv-col">
+          <h3 class="cv-h" id="close-bank-h">Take to the bank</h3>
+          <table class="cv-table" aria-labelledby="close-bank-h">
+            <thead><tr><th scope="col">Piece</th><th scope="col">Count</th><th scope="col">Amount</th></tr></thead>
+            <tbody id="close-bank-rows"></tbody>
+            <tfoot id="close-bank-foot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    </div>
+
+    <div class="cv-actions">
+      <p class="cv-empty" id="close-empty" hidden>No bills or coins have been counted yet. Add a handful on the count screen, or type the coins above.</p>
+      <div class="cv-buttons">
+        <button type="button" class="cv-primary" id="close-print">Print count sheet</button>
+        <button type="button" class="cv-second" id="close-csv">Save CSV</button>
+        <button type="button" class="cv-back" id="close-back">Back to counting</button>
+      </div>
+    </div>
+  </div>
+</section>
+<div id="count-sheet" aria-label="Printable count sheet"></div>

@@ -1,0 +1,239 @@
+/* Close screen. Ink on the existing paper; rules, figures and hairlines only. */
+#close-view {
+  container-type: inline-size;
+  padding: 2px 0 4px;
+  color: var(--ink);
+  font: 400 15px/1.45 var(--text);
+}
+#close-view [hidden] { display: none !important }
+
+#close-view .cv-top { display: grid; gap: 14px 28px; padding: 0 0 20px; min-width: 0 }
+#close-view h2 {
+  --cv-h2: 36px; margin: 0; min-width: 0;
+  font-family: var(--title-font, var(--display)); font-weight: var(--title-weight, 500);
+  letter-spacing: var(--title-track, -.04em); font-size: calc(var(--cv-h2) * var(--title-scale, 1));
+  line-height: 1.08; text-wrap: balance;
+}
+:root[data-style="night"] #close-view h2 { text-transform: uppercase }
+
+#close-view .cv-event { display: grid; gap: 4px; min-width: 0 }
+#close-view .cv-opt { margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--muted) }
+
+#close-view label { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink) }
+#close-view input {
+  width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 8px 10px;
+  font: 400 16px/1.3 var(--text); color: var(--ink); caret-color: var(--ink);
+  background: transparent; border: 1px solid var(--muted); border-radius: 5px;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-appearance: none; appearance: none;
+}
+#close-view input::placeholder { color: var(--muted); opacity: .75 }
+#close-view input[aria-invalid="true"] { border-color: var(--note-ink, #572f19); border-style: dashed }
+
+#close-view .cv-body { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0 }
+#close-view .cv-block { padding: 16px 0 18px; border-top: 1px solid var(--rule); min-width: 0 }
+#close-view .cv-coins { border-top-color: var(--ink) }
+#close-view .cv-money { display: grid; gap: 14px }
+#close-view .cv-h {
+  margin: 0 0 6px; color: var(--ink);
+  font: 500 19px/1.2 var(--display); letter-spacing: -.01em;
+}
+
+#close-view .cv-rows { display: grid }
+#close-view .cv-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(76px, max-content);
+  align-items: center; gap: 2px 12px; padding: 7px 0; border-bottom: 1px solid var(--rule);
+}
+#close-view .cv-row:last-child { border-bottom: 0; padding-bottom: 2px }
+#close-view .cv-row label { cursor: pointer }
+#close-view .cv-row input { padding-inline: 8px; text-align: right }
+#close-view .cv-run {
+  text-align: right; white-space: nowrap; color: var(--ink);
+  font-size: 15px; font-weight: 550; font-variant-numeric: tabular-nums lining-nums;
+}
+#close-view .cv-err {
+  grid-column: 1 / -1; margin: 2px 0 0;
+  font-size: 13px; line-height: 1.35; color: var(--note-ink, #572f19);
+}
+#close-view .cv-err:empty { display: none }
+
+#close-view .cv-field {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, 132px);
+  align-items: center; gap: 2px 14px; min-width: 0;
+}
+#close-view .cv-field > label { grid-column: 1; grid-row: 1; align-self: end }
+#close-view .cv-hint {
+  grid-column: 1; grid-row: 2; margin: 0; align-self: start;
+  font-size: 13px; line-height: 1.35; color: var(--muted);
+}
+#close-view .cv-field > input { grid-column: 2; grid-row: 1 / span 2; text-align: right }
+#close-view .cv-field > .cv-err { grid-column: 1 / -1; grid-row: 3; margin-top: 4px; text-align: left }
+
+#close-view .cv-result {
+  container-type: inline-size; min-width: 0; padding: 16px 0 18px;
+  border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink);
+}
+#close-view .cv-cap { font-size: 14px; font-weight: 600; color: var(--muted) }
+#close-view .cv-amount {
+  margin: 2px 0 4px; overflow-wrap: anywhere;
+  font-family: var(--amount-font, var(--display)); font-weight: var(--amount-weight, 500);
+  letter-spacing: var(--amount-track, -.04em);
+  font-size: calc(min(56px, 17cqi) * var(--amount-scale, 1)); line-height: 1.04;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+#close-view .cv-parts { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums lining-nums }
+#close-view .cv-figs { display: grid; margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--rule) }
+#close-view .cv-fig { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0 }
+#close-view .cv-fig dt { font-size: 15px; font-weight: 550; color: var(--muted) }
+#close-view .cv-fig dd {
+  margin: 0; font-size: 18px; white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+#close-view .cv-verdict dt, #close-view .cv-verdict dd {
+  color: var(--ink); font: 500 22px/1.2 var(--display); letter-spacing: -.01em;
+}
+
+#close-view .cv-note {
+  margin: 12px 0 0; padding: 7px 0 7px 12px; border-left: 2px solid var(--note-edge, #97532d);
+  font-size: 14px; line-height: 1.4; color: var(--note-ink, #572f19);
+}
+#close-view .cv-plan-note {
+  margin: 0 0 14px; padding: 2px 0 2px 12px; border-left-color: var(--ink);
+  font-size: 15px; color: var(--ink);
+}
+
+#close-view .cv-split { padding: 18px 0 6px; border-top: 1px solid var(--rule); min-width: 0 }
+#close-view .cv-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 24px }
+#close-view .cv-col { min-width: 0 }
+#close-view .cv-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.35 }
+#close-view .cv-table th {
+  padding: 0 0 5px; border-bottom: 1px solid var(--ink);
+  font-size: 13px; font-weight: 600; text-align: right; white-space: nowrap; color: var(--muted);
+}
+#close-view .cv-table th:first-child { text-align: left }
+#close-view .cv-table td {
+  padding: 6px 0; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+#close-view .cv-table td:first-child { text-align: left; white-space: normal }
+#close-view .cv-table tfoot td { padding-top: 7px; border-top: 1px solid var(--ink); border-bottom: 0; font-weight: 650; color: var(--ink) }
+#close-view .cv-table td.cv-none { padding: 9px 0; text-align: left; color: var(--muted); font-weight: 400; white-space: normal }
+
+#close-view .cv-actions { padding: 18px 0 22px; border-top: 1px solid var(--rule) }
+#close-view .cv-empty { margin: 0 0 14px; font-size: 15px; color: var(--ink) }
+#close-view .cv-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px }
+#close-view .cv-buttons button { min-height: 48px; padding: 9px 18px; font-size: 15px }
+#close-view .cv-primary {
+  flex: 1 1 200px; font-weight: 650;
+  background: var(--primary-bg, var(--ink)); color: var(--primary-ink, var(--paper));
+  border: 1px solid var(--primary-edge, var(--ink));
+  border-radius: var(--button-radius, 7px); box-shadow: var(--button-shadow, none);
+}
+#close-view .cv-second {
+  flex: 1 1 150px; font-weight: 600;
+  background: var(--second-bg, transparent); color: var(--second-ink, var(--ink));
+  border: 1px solid var(--second-edge, var(--ink));
+  border-radius: var(--button-radius, 7px); box-shadow: var(--button-shadow, none);
+}
+#close-view .cv-back {
+  flex: 0 0 auto; margin-left: auto; padding-inline: 8px; min-height: 48px;
+  background: transparent; border: 0; color: var(--muted); font-weight: 500;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+@media (hover: hover) {
+  #close-view .cv-primary:hover { background: var(--primary-hover, #185941) }
+  #close-view .cv-second:hover { background: var(--second-hover, #12453310) }
+  #close-view .cv-back:hover { color: var(--ink) }
+}
+
+@media (min-width: 760px) {
+  #close-view .cv-top { grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); align-items: end }
+  #close-view .cv-body { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); column-gap: 36px }
+  #close-view .cv-side { min-width: 0 }
+  #close-view .cv-leave { border-top: 0 }
+  #close-view .cv-actions { grid-column: 1 / -1 }
+  #close-view .cv-cols { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@container (max-width: 560px) {
+  #close-view h2 { --cv-h2: 30px }
+}
+@container (max-width: 420px) {
+  #close-view .cv-row { grid-template-columns: minmax(0, 1fr) 80px minmax(74px, max-content) }
+  #close-view .cv-field { grid-template-columns: minmax(0, 1fr) minmax(96px, 112px) }
+  #close-view .cv-buttons .cv-primary, #close-view .cv-buttons .cv-second { flex-basis: 100% }
+  #close-view .cv-back { flex: 1 1 100%; margin-left: 0; justify-content: center }
+}
+
+/* Printed count sheet: one Letter page, black on white. */
+#count-sheet { display: none }
+@media print {
+  @page { size: letter; margin: .5in .6in }
+  body > *:not(#count-sheet) { display: none !important }
+  html:has(#count-sheet), body:has(#count-sheet) {
+    display: block !important; width: auto !important; max-width: none !important;
+    min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+    background: #fff !important; color: #000 !important;
+  }
+  #count-sheet {
+    display: block !important; width: auto; max-width: none; margin: 0; padding: 0;
+    background: #fff; color: #000;
+    font: 400 9.4pt/1.3 var(--display); font-variant-numeric: lining-nums tabular-nums;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  #count-sheet .cs-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 18pt;
+    padding-bottom: 5pt; border-bottom: 1pt solid #000;
+  }
+  #count-sheet .cs-title { margin: 0; font: 500 20pt/1.05 var(--display); letter-spacing: -.01em; white-space: nowrap }
+  #count-sheet .cs-meta { min-width: 0; max-width: 68%; text-align: right; font-size: 8.8pt; line-height: 1.4 }
+  #count-sheet .cs-meta > div { overflow-wrap: anywhere }
+  #count-sheet .cs-k::after { content: ": " }
+  #count-sheet .cs-v { font-weight: 600 }
+  #count-sheet .cs-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 22pt; margin-top: 10pt }
+  #count-sheet .cs-sec, #count-sheet .cs-col { min-width: 0; break-inside: avoid }
+  #count-sheet .cs-h {
+    margin: 0 0 4pt; padding-bottom: 2pt; border-bottom: .6pt solid #000;
+    font: 500 11.5pt/1.2 var(--display); letter-spacing: 0;
+  }
+  #count-sheet .cs-table { width: 100%; border-collapse: collapse; font-size: 9pt; line-height: 1.22 }
+  #count-sheet .cs-table th {
+    padding: 0 0 2pt; border-bottom: .6pt solid #000;
+    font-size: 8pt; font-weight: 600; text-align: right; white-space: nowrap;
+  }
+  #count-sheet .cs-table th:first-child, #count-sheet .cs-table td:first-child { text-align: left }
+  #count-sheet .cs-table td { padding: 1.7pt 0; border-bottom: .35pt solid #666; text-align: right; white-space: nowrap }
+  #count-sheet .cs-table td:first-child { white-space: normal }
+  #count-sheet .cs-table tfoot td { padding-top: 2.5pt; border-top: .9pt solid #000; border-bottom: 0; font-weight: 600 }
+  #count-sheet .cs-table td.cs-none { padding: 3pt 0; text-align: left; color: #000 }
+  #count-sheet .cs-split {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22pt;
+    margin-top: 12pt; break-inside: avoid;
+  }
+  #count-sheet .cs-note { margin: 5pt 0 0; font-size: 8.8pt; line-height: 1.35 }
+  #count-sheet .cs-photos { margin-top: 11pt }
+  #count-sheet .cs-shots { display: flex; flex-wrap: wrap; gap: 7pt 11pt; margin-top: 4pt }
+  #count-sheet .cs-shot { margin: 0; width: 103pt; break-inside: avoid }
+  #count-sheet .cs-shot img, #count-sheet .cs-noimg {
+    display: block; width: 103pt; height: 48pt; border: .5pt solid #000; border-radius: 0;
+  }
+  #count-sheet .cs-shot img { object-fit: cover }
+  #count-sheet .cs-noimg { line-height: 47pt; text-align: center; font-size: 7.5pt; border-style: dashed }
+  #count-sheet .cs-shot figcaption {
+    display: flex; justify-content: space-between; gap: 4pt;
+    padding-top: 2pt; font-size: 8pt; line-height: 1.2; white-space: nowrap;
+  }
+  #count-sheet .cs-shot-amt { font-weight: 600 }
+  #count-sheet .cs-repeats { margin: 5pt 0 0; font-size: 8.8pt }
+  #count-sheet .cs-sign {
+    display: grid; gap: 9pt; margin-top: 14pt; padding-top: 8pt;
+    border-top: .8pt solid #000; break-inside: avoid;
+  }
+  #count-sheet .cs-sign-row {
+    display: grid; grid-template-columns: 62pt minmax(0, 1.1fr) minmax(0, 1.7fr) minmax(0, .8fr);
+    gap: 11pt; align-items: end; break-inside: avoid;
+  }
+  #count-sheet .cs-role { padding-bottom: 2pt; font: 500 11pt/1.2 var(--display); white-space: nowrap }
+  #count-sheet .cs-field { display: flex; flex-direction: column; gap: 1.5pt; min-width: 0 }
+  #count-sheet .cs-flabel { font-size: 7.5pt; line-height: 1 }
+  #count-sheet .cs-fline { display: block; height: 17pt; border-bottom: .6pt solid #000 }
+}
