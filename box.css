@@ -107,3 +107,5 @@ h1 { white-space: nowrap }
 #intro { grid-column: 1; grid-row: 2; align-self: center; margin: 0; font: 500 21px/1.42 var(--display); text-wrap: balance }
 #intro[hidden] { display: none }
 @media (max-width: 760px) { #intro { grid-row: auto; font-size: 18px; margin: 2px 0 } }
+/* Earlier handfuls stay put while a photo is being compared with them. */
+.reviewing #handfuls button, .reviewing #undo { display: none }

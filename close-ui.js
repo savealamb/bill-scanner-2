@@ -4,13 +4,19 @@ const CloseView=(()=>{
  const COINS=CashBox.PIECES.filter(p=>p.kind==='coin');
  const COUNT_KEYS=new Set(COINS.map(p=>p.key));
  const KEYS=['event',...COINS.map(p=>p.key),'start','sales','leave'];
- let cfg=null,started=false;
+ let cfg=null,started=false,planKey='',planned=null;
  const bad=Object.create(null),photos=new Map();
  const make=(tag,cls,text)=>{
   const n=document.createElement(tag);
   if(cls)n.className=cls;
   if(text!==undefined)n.textContent=text;
   return n;
+ };
+ // Working out the float is the one slow sum here, so it runs only when the money or the target changes.
+ const planFor=(counts,target)=>{
+  const key=JSON.stringify([counts,target]);
+  if(key!==planKey){planned=CashBox.planFloat(counts,target);planKey=key}
+  return planned;
  };
  const plainMoney=cents=>cents===0||cents===null||cents===undefined?'':(cents/100).toFixed(2);
  const lastGood=(k,box)=>{
@@ -125,7 +131,7 @@ const CloseView=(()=>{
    byId('close-diff').textContent=fmt(r.taken);
   }
   byId('close-using').hidden=!KEYS.some(k=>bad[k]);
-  const target=Number.isFinite(box.leave)?box.leave:0,plan=CashBox.planFloat(c,target);
+  const target=Number.isFinite(box.leave)?box.leave:0,plan=planFor(c,target);
   let msg='';
   if(plan.short)msg='There is only '+fmt(plan.leaveTotal)+' in the box, so all of it stays.';
   else if(!plan.exact)msg='The closest you can leave is '+fmt(plan.leaveTotal)+'. No mix of these bills and coins makes '+fmt(target)+'.';
@@ -157,7 +163,7 @@ const CloseView=(()=>{
   const host=byId('count-sheet');
   if(!host||!cfg)return;
   const box=cfg.getBox(),c=CashBox.counts(box),r=CashBox.result(box);
-  const target=Number.isFinite(box.leave)?box.leave:0,plan=CashBox.planFloat(c,target);
+  const target=Number.isFinite(box.leave)?box.leave:0,plan=planFor(c,target);
   const hs=Array.isArray(box.handfuls)?box.handfuls:[];
   const known=box.sales!==null&&box.sales!==undefined;
   const now=new Date();
@@ -337,5 +343,7 @@ const CloseView=(()=>{
   window.addEventListener('beforeprint',()=>{if(cfg)paintSheet()});
   render();
  };
- return {init,render};
+ // A new box also forgets anything mistyped for the last one.
+ const reset=()=>{for(const k of KEYS)delete bad[k];render()};
+ return {init,render,reset};
 })();

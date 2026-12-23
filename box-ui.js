@@ -29,7 +29,9 @@ try{
  }
 }catch{}
 function save(){
- try{localStorage.setItem(STORE,JSON.stringify({box,photos}));storing=true}
+ // Pictures of removed handfuls stay in memory for Undo, but are not stored.
+ const kept=Object.fromEntries(box.handfuls.filter(h=>photos[h.id]).map(h=>[h.id,photos[h.id]]));
+ try{localStorage.setItem(STORE,JSON.stringify({box,photos:kept}));storing=true}
  catch{
   // Thumbnails are the bulky part. The count itself matters more, so try again without them.
   try{localStorage.setItem(STORE,JSON.stringify({box,photos:{}}));storing=true}catch{storing=false}
@@ -88,6 +90,15 @@ function findRepeat(bill){
  }
 }
 
+// When a bill turns out not to be one, its repeats have to be compared again with what is left.
+function forget(gone){
+ gone.gone=true;
+ for(const bill of [...review.bills].sort((a,b)=>a.index-b.index))if(bill.repeat?.of===gone.id){bill.repeat=null;findRepeat(bill)}
+}
+// Answering can remove the button that had focus. Move on to whatever comes next.
+function focusNext(){
+ (questions.querySelector('button')||(addButton.disabled?marks.querySelector('button'):addButton)||byId('discard')).focus({preventScroll:true});
+}
 const marks=byId('marks'),questions=byId('questions'),addButton=byId('add'),picker=byId('picker');
 function drawReview(){
  if(!review)return;
@@ -119,13 +130,13 @@ function pictureOf(bill){
  layer.drawImage(view,0,0);return canvas;
 }
 function drawQuestions(){
- const key=openQuestions().map(b=>b.id+(b.ask?'a':'r')).join();
+ const key=openQuestions().map(b=>b.id+(b.ask?'a':'r'+b.repeat.of)).join();
  // Leave the buttons alone while nothing about the questions has changed, so focus survives progress updates.
  if(questions.dataset.key===key)return;
  questions.dataset.key=key;
  const next=openQuestions()[0];
  if(!next){questions.replaceChildren();return}
- const left=openQuestions().length,answer=(label,main,act)=>make('button',{type:'button',class:main?'main':'',onclick:()=>{act();drawReview();questions.querySelector('button')?.focus({preventScroll:true})}},label);
+ const left=openQuestions().length,answer=(label,main,act)=>make('button',{type:'button',class:main?'main':'',onclick:()=>{act();drawReview();focusNext()}},label);
  if(next.ask){
   questions.replaceChildren(make('div',{class:'ask'},make('p',{},'Is this a '+dollars(next.cents)+' bill?'),pictureOf(next),
    make('div',{class:'answers'},answer('Yes, '+dollars(next.cents),true,()=>{next.ask=false}),
@@ -153,13 +164,16 @@ picker.addEventListener('close',()=>{
  const bill=picking,answer=picker.returnValue;picking=null;picker.returnValue='';
  if(!review || !bill)return;
  const cents=Number(answer);
- if(answer==='remove')bill.gone=true;
+ if(answer==='remove')forget(bill);
  else if(NOTES.includes(cents)){
   if(bill.fresh){delete bill.fresh;review.bills.push(bill)}
   if(cents!==bill.cents && bill.how==='read')bill.how='fixed';
   bill.cents=cents;bill.ask=false;
+  // Naming a bill that was left out says it is a bill to count.
+  if(bill.repeat?.state==='same')bill.repeat.state='different';
  }
  drawReview();
+ if(document.activeElement===document.body)focusNext();
 });
 for(const button of picker.querySelectorAll('button'))button.onclick=()=>picker.close(button.dataset.cents||button.value);
 const missed=box=>({id:newId(),index:-1,cents:0,how:'added',box,corners:null,ask:false,gone:false,serial:null,repeat:null,fresh:true});
@@ -183,7 +197,11 @@ marks.addEventListener('click',event=>{
  const x=(event.clientX-area.left)/area.width*view.width,y=(event.clientY-area.top)/area.height*view.height;
  pick(billAt(x,y)||missed([x-w/2,y-h/2,w,h]));
 });
-byId('add-missed').onclick=()=>pick(missed(null));
+// Without a tap to go by, the outline is parked along the bottom edge, where it can still be tapped and changed.
+byId('add-missed').onclick=()=>{
+ const w=view.width*.24,h=w*.43,n=review.bills.filter(b=>b.how==='added' && !b.gone).length;
+ pick(missed([8+(n%4)*(w+4),view.height-h-8-Math.floor(n/4)%3*(h+30),w,h]));
+};
 
 function reviewCounts(){
  const counts=new Map();
@@ -282,7 +300,7 @@ function removeHandful(id){
  undo=()=>{for(const [bill,of] of links)bill.repeatOf=of;box.handfuls.splice(index,0,gone)};
  drawHandfuls();announce.textContent='Handful '+(index+1)+' removed.';byId('undo').focus();
 }
-byId('undo').onclick=()=>{const restore=undo;undo=null;change(restore);announce.textContent='Handful restored.'};
+byId('undo').onclick=()=>{const restore=undo;undo=null;change(restore);announce.textContent='Handful restored.';byId('handfuls').querySelector('li:last-child button')?.focus()};
 function renderBox(){
  undo=null;drawHandfuls();if(!review && mode!=='camera')drawTally();
  const total=CashBox.total(CashBox.counts(box)),any=box.handfuls.length||total;
@@ -293,7 +311,7 @@ byId('new-box').onclick=()=>fresh.showModal();
 for(const button of fresh.querySelectorAll('button'))button.onclick=()=>fresh.close(button.value);
 fresh.addEventListener('close',()=>{
  if(fresh.returnValue!=='clear')return;fresh.returnValue='';
- samplesUsed=0;photos={};stopScan();box=CashBox.newBox();save();renderBox();CloseView.render();showStep('count');
+ samplesUsed=0;photos={};stopScan();box=CashBox.newBox();save();renderBox();CloseView.reset();showStep('count');
  announce.textContent='New box started.';
 });
 

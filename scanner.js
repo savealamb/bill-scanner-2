@@ -59,7 +59,7 @@ function stopScan(reason=''){
  stream=null;video.srcObject=null;pendingCamera=false;
  frameSource=null;fileInput.value='';
  motionCanvas.width=1;
- stage.classList.remove('live','photo');
+ stage.classList.remove('live','photo','busy');
  mode='idle';setActive(false);
  statusLine.textContent=reason.startsWith('Camera')?'Camera unavailable':'Ready';
  message.textContent=reason;
