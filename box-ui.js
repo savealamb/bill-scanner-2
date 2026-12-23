@@ -18,7 +18,7 @@ function make(tag,props={},...children){
  return node;
 }
 
-let box=CashBox.newBox(),photos={},storing=true;
+let box=CashBox.newBox(),photos={},storing=true,lastShot=null;
 try{
  const saved=JSON.parse(localStorage.getItem(STORE)),clean=saved&&CashBox.validate(saved.box);
  if(clean){
@@ -76,7 +76,7 @@ function takeSerial(index,read){
  }
  drawReview();
 }
-function finishSerials(){if(review){review.serialsDone=true;drawReview()}}
+function finishSerials(){if(review){review.serialsDone=true;drawReview();announce.textContent=speechText}}
 function findRepeat(bill){
  const digits=bill.serial?.digits;if(!digits)return;
  const here=review.bills.find(b=>b!==bill && !b.gone && b.index<bill.index && b.serial?.digits===digits);
@@ -132,7 +132,7 @@ function drawQuestions(){
     make('button',{type:'button',onclick:()=>pick(next)},'Something else'))));
  }else{
   const strip=(label,src)=>make('figure',{},make('img',{src,alt:'Serial number, '+label}),make('figcaption',{},label));
-  questions.replaceChildren(make('div',{class:'ask'},make('p',{},'Already counted? This '+dollars(next.cents)+' has the same serial digits as one in '+(next.repeat.place.startsWith('another')?'this photo':next.repeat.place)+'.'),
+  questions.replaceChildren(make('div',{class:'ask twin'},make('p',{},'Already counted? This '+dollars(next.cents)+' has the same serial digits as one in '+(next.repeat.place.startsWith('another')?'this photo':next.repeat.place)+'.'),
    strip('This photo',next.serial.picture),strip(next.repeat.place.startsWith('another')?'Same photo':next.repeat.place[0].toUpperCase()+next.repeat.place.slice(1),next.repeat.picture),
    make('div',{class:'answers'},answer('Same bill, leave it out',true,()=>{next.repeat.state='same'}),
     answer('Different bill, count it',false,()=>{next.repeat.state='different'}))));
@@ -190,8 +190,19 @@ function reviewCounts(){
  for(const b of review.bills)if(counted(b))counts.set(b.cents,(counts.get(b.cents)||0)+1);
  return counts;
 }
+// Between photos the frame shows the last handful counted, never the example bills beside a real total.
+function drawLast(){
+ const n=box.handfuls.length,last=box.handfuls[n-1],picture=byId('last-photo'),idle=mode==='idle' && !review;
+ const src=last && (lastShot?.id===last.id?lastShot.src:photos[last.id]);
+ stage.classList.toggle('kept',n>0);
+ picture.hidden=!idle || !src;
+ if(src && picture.getAttribute('src')!==src)picture.src=src;
+ picture.alt=src?'Photo of handful '+n:'';
+ if(idle && /^(Ready|Handful)/.test(statusLine.textContent))statusLine.textContent=n?'Handful '+n+', counted. Ready for the next.':'Ready';
+}
 function chip(text,kind){return make('span',{class:kind||null},text)}
 function drawTally(){
+ drawLast();
  const boxed=CashBox.counts(box),inBox=CashBox.noteTotal(boxed),amount=byId('amount');
  const counts=review?reviewCounts():new Map(NOTES.map(c=>[c,boxed['n'+c]]).filter(([,n])=>n));
  const cents=[...counts].reduce((sum,[c,n])=>sum+c*n,0),bills=[...counts].reduce((sum,[,n])=>sum+n,0);
@@ -231,6 +242,7 @@ addButton.onclick=()=>{
  const bills=review.bills.filter(b=>!b.gone).map(b=>({id:b.id,cents:b.cents,how:b.how,serial:b.serial,repeatOf:b.repeat?.state==='same'?b.repeat.of:null}));
  const id=newId(),thumb=review.thumb,added=bills.filter(b=>!b.repeatOf);
  if(review.sample)samplesUsed++;
+ lastShot={id,src:thumbnailOf(view,1200)};
  review=null;
  if(!box.createdAt)box.createdAt=new Date().toISOString();
  photos[id]=thumb;stopScan();

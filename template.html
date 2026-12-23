@@ -80,6 +80,7 @@ CLOSE_STYLE</style>
           <div class="preview" aria-hidden="true">
             <i></i><i></i><i></i><i></i>
           </div>
+          <img id="last-photo" alt="" hidden>
           <canvas id="overlay" aria-hidden="true"></canvas>
           <div id="marks" role="group" aria-label="Bills in this photo"></div>
         </div>
@@ -94,6 +95,7 @@ CLOSE_STYLE</style>
       <div class="key"><span><i></i>Counted</span><span><i class="maybe"></i>Unconfirmed</span></div>
       <div id="message" role="status"></div>
     </div>
+    <div id="questions" aria-live="polite"></div>
     <div class="controls">
       <div class="summary">
         <div class="total" aria-hidden="true">
@@ -113,7 +115,6 @@ CLOSE_STYLE</style>
         <div id="items" aria-label="Bills by value"></div>
         <div id="running"></div>
       </div>
-      <div id="questions" aria-live="polite"></div>
       <div class="actions">
         <button id="add" type="button" hidden></button>
         <button id="shutter" type="button" hidden>Take photo</button>

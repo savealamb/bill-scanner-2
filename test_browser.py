@@ -120,20 +120,21 @@ with sync_playwright() as pw:
       ctx.fillStyle='#233c31';ctx.fillRect(0,0,800,450);
       ctx.drawImage(sampleImages[1],75,125,310,138);
       ctx.drawImage(sampleImages[1],370,195,310,138);
-      analyze();
+      mode='demo';analyze();mode='idle';
     }""")
     assert page.locator('#readout').inner_text()=='2 identified · $40 total'
     # A bill that runs past the frame edge is still identified, and its label says so.
     partial=page.evaluate("""() => {
       ctx.fillStyle='#233c31';ctx.fillRect(0,0,800,450);
       ctx.drawImage(sampleImages[1],625,150,310,138);
-      return analyze().filter(h=>h.accepted).map(h=>[h.value,h.partial,h.label,h.box[0]+h.box[2]]);
+      mode='demo';const found=analyze();mode='idle';
+      return found.filter(h=>h.accepted).map(h=>[h.value,h.partial,h.label,h.box[0]+h.box[2]]);
     }""")
     assert len(partial)==1 and partial[0][0]==20 and partial[0][1] and 'partial' in partial[0][2], partial
     assert partial[0][3]>800, partial
-    # Stopping clears the count (the button is already disabled, so call it directly).
+    # Stopping goes back to what is in the box (the button is already disabled, so call it directly).
     page.evaluate('stopScan()')
-    assert page.locator('#readout').inner_text()=='0 identified · $0 total'
+    assert page.locator('#readout').inner_text()=='Bills in the box: $0, 0 bills'
     page.uncheck('#thorough')
     # Exercise getUserMedia, video decoding and cleanup with a canvas camera.
     page.evaluate("""() => {
@@ -233,42 +234,45 @@ with sync_playwright() as pw:
     assert motion.is_visible() and 'still' not in wallpaper.get_attribute('class')
     assert page.evaluate("document.querySelector('#custom-wallpaper').width===1")
     print('Local wallpaper, invalid image, restore and separation from photo recognition passed.')
-    page.set_input_files('#file',jpeg)
-    wait("statusLine.textContent==='Photo scanned'")
-    assert page.evaluate("[mode,readout.textContent,detectors.length]")==['photo','2 identified · $21 total',0]
+    # A photo is held for review. Nothing reaches the box until it is added.
+    done="review && review.serialsDone"
+    def photo(file):
+        page.set_input_files('#file',file)
+        wait(done)
+    photo(jpeg)
+    assert page.evaluate("[mode,readout.textContent,detectors.length,box.handfuls.length]")==['photo','This handful: $21, 2 bills',0,0]
     assert page.locator('#amount').inner_text()=='$21'
     wait("announce.textContent.includes('21 US dollars')")
+    assert page.locator('#thorough').is_hidden()
+    page.click('#discard')
+    assert page.evaluate("view.width===800 && fileInput.value==='' && !stream && !detectors.length && !review && !box.handfuls.length")
     page.check('#thorough')
-    wait("statusLine.textContent==='Photo scanned'")
+    photo(jpeg)
     assert page.locator('#amount').inner_text()=='$21'
+    page.click('#discard')
     page.uncheck('#thorough')
-    page.click('#stop')
-    assert page.evaluate("view.width===800 && fileInput.value==='' && !stream && !detectors.length")
     mirror = page.evaluate("""()=>{
       const surface=document.createElement('canvas');surface.width=800;surface.height=450;
       const g=surface.getContext('2d');
       g.setTransform(-1,0,0,1,800,0);drawScene(g,5);
       return surface.toDataURL('image/jpeg',.93).split(',')[1];
     }""")
-    page.set_input_files('#file',dict(name='mirror.jpg',mimeType='image/jpeg',buffer=base64.b64decode(mirror)))
-    wait("statusLine.textContent==='Photo scanned'")
-    assert page.evaluate("""readout.textContent==='2 identified · $21 total' &&
-        message.textContent.includes('Mirrored') &&
-        shown.filter(h=>h.accepted).every(h=>h.mirrored && !h.label.includes('%') &&
-          (h.box[0]+h.box[2]/2>400)===(h.value===1))"""), page.evaluate('shown')
-    page.check('#thorough')
-    wait("statusLine.textContent==='Photo scanned'")
-    assert page.evaluate("shown.filter(h=>h.accepted && h.mirrored).length===2 && byId('amount').textContent==='$21'")
-    page.click('#stop')
+    flipped=dict(name='mirror.jpg',mimeType='image/jpeg',buffer=base64.b64decode(mirror))
+    for harder in (False,True):
+        page.set_checked('#thorough',harder)
+        photo(flipped)
+        assert page.evaluate("""readout.textContent==='This handful: $21, 2 bills' && review.mirrored &&
+            message.textContent.includes('mirrored') && review.bills.every(b=>!b.serial) &&
+            review.bills.every(b=>(b.box[0]+b.box[2]/2>400)===(b.cents===100))"""), page.evaluate('review.bills')
+        page.click('#discard')
     page.uncheck('#thorough')
-    print('Mirrored two-bill upload, original coordinates, evidence counts and thorough scan passed.')
+    print('Mirrored two-bill photo, original coordinates and the closer look passed.')
     page.set_input_files('#file',dict(name='broken.jpg',mimeType='image/jpeg',buffer=b'broken'))
     wait("message.textContent.includes('could not be opened')")
-    assert page.evaluate("mode==='idle' && readout.textContent.includes('$0 total')")
+    assert page.evaluate("mode==='idle' && readout.textContent==='Bills in the box: $0, 0 bills'")
     # Without workers the same local file goes through the synchronous matcher.
     page.evaluate('window.savedWorker=window.Worker;window.Worker=undefined')
-    page.set_input_files('#file',jpeg)
-    wait("statusLine.textContent==='Photo scanned'")
+    photo(jpeg)
     assert page.locator('#amount').inner_text()=='$21'
     page.evaluate('() => {window.Worker=window.savedWorker}')
     # Simulate remote and local voices. A remote voice must never receive the total.
@@ -292,9 +296,10 @@ with sync_playwright() as pw:
         overlayLabel('$5 · 14 print matches',false,600)
     ]""") == ['$20?', '$1 · partial', '$5 · 14 print matches']
     # Stress a grouped total in portrait, landscape and around the column breakpoint.
-    page.evaluate("""paint(Array.from({length:10},()=>({
+    page.click('#discard')
+    page.evaluate("""mode='demo';paint(Array.from({length:10},()=>({
         value:100,box:[10,10,80,35],accepted:true,label:'$100'
-    })))""")
+    })));mode='idle'""")
     assert page.locator('#amount').inner_text()=='$1,000'
     # Every page style keeps the same layout guarantees at every size.
     picker = "[...document.querySelectorAll('.styles button')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.value)"
@@ -333,7 +338,7 @@ with sync_playwright() as pw:
             assert 'still' in wallpaper.get_attribute('class')
     assert page.evaluate("!document.documentElement.dataset.style && document.querySelector('meta[name=\"theme-color\"]').content==='#092b25'")
     print('Banknote, Glass, Night and Plain styles passed the layout checks at eight screen sizes.')
-    page.click('#stop')
+    page.evaluate('stopScan()')
     # A permission request can complete after the user has already stopped scanning.
     motion.click()
     page.evaluate("""Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,
