@@ -163,12 +163,25 @@ picker.addEventListener('close',()=>{
 });
 for(const button of picker.querySelectorAll('button'))button.onclick=()=>picker.close(button.dataset.cents||button.value);
 const missed=box=>({id:newId(),index:-1,cents:0,how:'added',box,corners:null,ask:false,gone:false,serial:null,repeat:null,fresh:true});
+// Outlines overlap, so a tap goes to the bill whose outline holds the point and whose middle is nearest.
+function billAt(x,y){
+ let best=null,near=Infinity;
+ for(const bill of review.bills){
+  if(bill.gone || !bill.box)continue;
+  const [l,t,w,h]=bill.box,quad=bill.corners||[[l,t],[l+w,t],[l+w,t+h],[l,t+h]],long=Math.max(w,h);
+  // A little slack helps fingers on small bills.
+  const inside=quad.every(([u,v],i)=>{const [p,q]=quad[(i+1)%4];return ((p-u)*(y-v)-(q-v)*(x-u))/Math.hypot(p-u,q-v)>-10});
+  const gap=Math.hypot(x-l-w/2,y-t-h/2)/long;
+  if(inside && gap<near){near=gap;best=bill}
+ }
+ return best;
+}
 marks.addEventListener('click',event=>{
  if(event.target!==marks || !review)return;
  // Give a hand-placed bill the size of its neighbours.
  const near=review.bills.find(b=>b.box&&!b.gone)?.box,w=near?near[2]:view.width*.24,h=near?near[3]:w*.43,area=marks.getBoundingClientRect();
  const x=(event.clientX-area.left)/area.width*view.width,y=(event.clientY-area.top)/area.height*view.height;
- pick(missed([x-w/2,y-h/2,w,h]));
+ pick(billAt(x,y)||missed([x-w/2,y-h/2,w,h]));
 });
 byId('add-missed').onclick=()=>pick(missed(null));
 
