@@ -771,6 +771,9 @@ footer {
   #close-view .cv-side { min-width: 0 }
   #close-view .cv-leave { border-top: 0 }
   #close-view .cv-actions { grid-column: 1 / -1 }
+}
+/* The split lives in the right column, so its two tables only sit side by side once that column fits them. */
+@container (min-width: 700px) {
   #close-view .cv-cols { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @container (max-width: 560px) {
@@ -782,6 +785,13 @@ footer {
   #close-view .cv-buttons .cv-primary, #close-view .cv-buttons .cv-second { flex-basis: 100% }
   #close-view .cv-back { flex: 1 1 100%; margin-left: 0; justify-content: center }
 }
+/* Narrow cards (including the two-column edge at 760px): give labels and hints a full line. */
+@container (min-width: 441px) and (max-width: 560px) {
+  #close-view .cv-row { grid-template-columns: minmax(0, 1fr) 78px minmax(72px, max-content); gap: 2px 10px }
+  #close-view .cv-field { grid-template-columns: minmax(0, 1fr) }
+  #close-view .cv-field > input { grid-column: 1; grid-row: 3; margin-top: 5px }
+  #close-view .cv-field > .cv-err { grid-row: 4 }
+}
 
 /* Printed count sheet: one Letter page, black on white. */
 #count-sheet { display: none }
@@ -789,7 +799,7 @@ footer {
   @page { size: letter; margin: .5in .6in }
   body > *:not(#count-sheet) { display: none !important }
   html:has(#count-sheet), body:has(#count-sheet) {
-    display: block !important; width: auto !important; max-width: none !important;
+    display: block !important; place-items: normal !important; width: auto !important; max-width: none !important;
     min-height: 0 !important; margin: 0 !important; padding: 0 !important;
     background: #fff !important; color: #000 !important;
   }
@@ -831,12 +841,12 @@ footer {
   #count-sheet .cs-note { margin: 5pt 0 0; font-size: 8.8pt; line-height: 1.35 }
   #count-sheet .cs-photos { margin-top: 11pt }
   #count-sheet .cs-shots { display: flex; flex-wrap: wrap; gap: 7pt 11pt; margin-top: 4pt }
-  #count-sheet .cs-shot { margin: 0; width: 103pt; break-inside: avoid }
+  #count-sheet .cs-shot { margin: 0; width: 118pt; break-inside: avoid }
   #count-sheet .cs-shot img, #count-sheet .cs-noimg {
-    display: block; width: 103pt; height: 48pt; border: .5pt solid #000; border-radius: 0;
+    display: block; width: 118pt; height: 60pt; border: .5pt solid #000; border-radius: 0;
   }
   #count-sheet .cs-shot img { object-fit: cover }
-  #count-sheet .cs-noimg { line-height: 47pt; text-align: center; font-size: 7.5pt; border-style: dashed }
+  #count-sheet .cs-noimg { line-height: 59pt; text-align: center; font-size: 7.5pt; border-style: dashed }
   #count-sheet .cs-shot figcaption {
     display: flex; justify-content: space-between; gap: 4pt;
     padding-top: 2pt; font-size: 8pt; line-height: 1.2; white-space: nowrap;

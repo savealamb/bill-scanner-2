@@ -91,10 +91,14 @@ LAYOUT_JS = """() => {
       if (hit(rectOf(kids[i]), rectOf(kids[j]))) overlaps.push('inside ' + name(el) + ': ' + name(kids[i]) + ' vs ' + name(kids[j]));
     }
   }
-  const out = [], smallText = [], smallInputs = [], smallButtons = [];
+  const out = [], smallText = [], smallInputs = [], smallButtons = [], poking = [];
   for (const el of view.querySelectorAll('*')) {
     if (!vis(el)) continue;
     const r = rectOf(el), s = getComputedStyle(el);
+    if (el.parentElement && view.contains(el.parentElement)) {
+      const pr = rectOf(el.parentElement);
+      if (r.l < pr.l - 0.6 || r.r > pr.r + 0.6) poking.push(name(el) + ' ' + Math.round(r.l) + '..' + Math.round(r.r) + ' in ' + name(el.parentElement) + ' ' + Math.round(pr.l) + '..' + Math.round(pr.r));
+    }
     if (r.l < -0.5 || r.r > W + 0.5) out.push(name(el) + ' ' + Math.round(r.l) + '..' + Math.round(r.r));
     const hasText = Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent.trim());
     if (hasText && parseFloat(s.fontSize) < 12.99) smallText.push(name(el) + ' ' + s.fontSize);
@@ -108,7 +112,7 @@ LAYOUT_JS = """() => {
   return {
     W,
     docW: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
-    out, overlaps, smallText, smallInputs, smallButtons,
+    out, overlaps, poking, smallText, smallInputs, smallButtons,
     bodyCols: tracks('.cv-body'), splitCols: tracks('.cv-cols'), topCols: tracks('.cv-top'),
   };
 }"""
@@ -359,12 +363,14 @@ def main():
                 ok(res['docW'] <= w + 0.5, f'{tag}: no horizontal scroll ({res["docW"]} <= {w})')
                 ok(not res['out'], f'{tag}: nothing sticks out of the viewport: {res["out"]}')
                 ok(not res['overlaps'], f'{tag}: no overlapping boxes: {res["overlaps"]}')
+                ok(not res['poking'], f'{tag}: no element pokes out of its parent: {res["poking"]}')
                 ok(not res['smallText'], f'{tag}: text is at least 13px: {res["smallText"]}')
                 ok(not res['smallInputs'], f'{tag}: inputs are at least 44px high with 16px text: {res["smallInputs"]}')
                 ok(not res['smallButtons'], f'{tag}: buttons are at least 44px high: {res["smallButtons"]}')
                 want = 2 if w >= 760 else 1
                 ok(res['bodyCols'] == want, f'{tag}: close body has {want} column(s), got {res["bodyCols"]}')
-                ok(res['splitCols'] == want, f'{tag}: leave/bank split has {want} column(s), got {res["splitCols"]}')
+                want_split = 2 if w >= 820 else 1
+                ok(res['splitCols'] == want_split, f'{tag}: leave/bank split has {want_split} column(s), got {res["splitCols"]}')
                 ok(res['topCols'] == want, f'{tag}: heading and event have {want} column(s), got {res["topCols"]}')
             print(f'{style}: layout clean at 320, 390, 760, 761, 768, 1280')
 
