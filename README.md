@@ -35,7 +35,7 @@ python3 build.py                                  # writes index.html and dist/i
 python3 -m pip install playwright==1.60.0
 python3 -m playwright install chromium
 python3 test_browser.py dist/index.html           # scanner, styles, camera
-python3 test/flow_check.py dist/index.html        # counting and closing the box
+python3 test/flow_check.py dist/index.html        # saving, closing the box, bad files
 node --test test/                                 # cash arithmetic
 ```
 

@@ -220,6 +220,8 @@ function drawTally(){
  document.body.classList.toggle('reviewing',!!review);
  for(const id of ['camera','photo','sample'])byId(id).hidden=!!review || mode==='camera' || (id==='sample' && samplesUsed>=samplePhotos.length);
  byId('shutter').hidden=mode!=='camera';
+ byId('intro').hidden=!!review || mode!=='idle' || box.handfuls.length>0;
+ byId('sample').textContent=samplesUsed?'Try the next one: two bills repeat':'Try a sample photo';
  addButton.hidden=byId('discard').hidden=byId('add-missed').hidden=!review;
  if(!review)return;
  addButton.disabled=busy || open>0 || !bills;
