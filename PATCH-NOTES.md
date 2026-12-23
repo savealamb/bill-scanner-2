@@ -1,0 +1,26 @@
+# Bill Scanner 2: close the box
+
+The first version could tell you what was in front of the camera. Then the number was gone. This one gets you from a pile of cash to a signed count sheet.
+
+## Added
+- **A running count.** Photograph the box a handful at a time and the total adds up. It is still there if the page closes.
+- **"Already counted?"** Bill Scanner reads the serial number on every face-up bill. Photograph the same bill twice and it shows you both numbers and asks, so it is not counted twice.
+- **Tap to fix.** Every outline is a button. Change a value, remove something that is not a bill, or tap an empty spot to add one that was missed.
+- **Close the box.** Type the coins, starting cash and sales. See at once if you are over or short.
+- **Next time's float, picked for you.** Say how much to leave in the box and it lists which bills and coins to keep and which to bank.
+- **A count sheet to sign.** One printed page with every total, a small photo of each handful and lines for two people. There is a CSV too.
+- **Take photo** in the camera view, plus drop and paste for pictures.
+- **Two real sample photos,** so you can try the whole thing without any cash.
+
+## Changed
+- Outlines now follow the whole bill, even where a hand or another bill covers part of it. Before, they traced only the reference picture that matched and could sit crooked.
+- Photos are now read at full size instead of 800 pixels wide, which is what makes the serial numbers legible.
+- A bill the scanner is unsure of must be answered before the handful can be added. It used to be left out of the total with only a dashed line to tell you.
+- **Thorough scan** is now called **Look harder for small bills**.
+- The moving sample is now **Live demo**.
+
+## Fixed
+- The scanner now knows a bill's face from its back. If a serial cannot be checked because the bill is face down, it says so.
+
+## Still true
+It reads US bills from $1 to $100, cannot spot a fake, and can be wrong. You have the last word on every bill.

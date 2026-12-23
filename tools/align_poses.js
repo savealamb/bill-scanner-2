@@ -1,28 +1,44 @@
-// Align every reference view to the official design of the same value.
-const fs=require('fs'),P=require('../bill-scanner/prints.js'),B='bill-scanner/';
-const dec=s=>Buffer.from(s,'base64');
-const main=JSON.parse(fs.readFileSync(B+'prints-model.json'));
-const off=main.filter(r=>r[3]<47);
-const db=P.index(off,dec,{dense:true,keyBits:12});
-const canon=[...new Set(off.map(r=>r[3]))]; // db.refs order
-const [,,name,shard,of]=process.argv;
-const bank=JSON.parse(fs.readFileSync(B+name));const rows=Array.isArray(bank)?bank:bank.prints||bank.rows;
-const by=new Map();rows.forEach((r,i)=>{const k=r[3]===undefined?'v'+i:r[3];if(!by.has(k))by.set(k,[]);by.get(k).push(r)});
-console.error(name,rows.length,'views',by.size,'faces');
-const out={};let t=Date.now(),n=0;
-for(const [k,views] of by){if(n++%of!=shard)continue;
+// Works out where every reference view sits on the official design of its value, and writes poses.json.
+// Usage: node tools/align_poses.js [out.json]   (about two minutes)
+// Each entry is [kind, a, b, c, d, e, f]: a design point (u, v), in bill lengths, lies at
+// (a*u + c*v + e, b*u + d*v + f) in the reference. kind: 0 back, 1 front in the older layout, 2 front in the current one.
+const fs=require('fs'),path=require('path'),Prints=require('../prints.js');
+const read=name=>JSON.parse(fs.readFileSync(path.join(__dirname,'..',name)));
+const decode=s=>Buffer.from(s,'base64');
+// The first 47 faces of the main bank are the US Currency Education Program drawings.
+const DESIGNS=47,NEEDED=9;
+const OLDER=new Set([1,3,6,8,12,14,16,22,24,26,34,36,42,44]),CURRENT=new Set([4,10,18,20,28,30,32,38,40,46]);
+const main=read('prints-model.json'),known=new Map();
+for(let face=0;face<DESIGNS;face++)known.set(face,{face,map:[1,0,0,1,0,0]});
+const byFace=rows=>{const faces=new Map();for(const row of rows){if(!faces.has(row[3]))faces.set(row[3],[]);faces.get(row[3]).push(row)}return faces};
+function place(views,db,ids,need){
  let best=null;
- for(const [value,ratio,enc,,width] of views){
-  const b=dec(enc),W=width||280,q=[];
-  for(let o=0;o+35<=b.length;o+=35)q.push({x:b[o]/255*W,y:b[o+1]/255*ratio*W,turn:b[o+2],d:new Uint8Array(b.subarray(o+3,o+35)),s:1});
-  for(const h of P.locate(db,q)){
-   if(db.refs[h.ref].value!==value)continue;
-   if(best&&h.count<=best.n)continue;
-   const cr=db.refs[h.ref].ratio,[A,Bb,,D]=h.corners,x=(Bb[0]-A[0])/W,y=(Bb[1]-A[1])/W;
-   best={n:h.count,face:canon[h.ref],value,ratio,m:[x,y,(D[0]-A[0])/W/cr,(D[1]-A[1])/W/cr,A[0]/W,A[1]/W],span:h.span};
+ for(const [value,ratio,encoded,,width] of views){
+  const b=decode(encoded),query=[];
+  for(let o=0;o+35<=b.length;o+=35)query.push({x:b[o]/255*width,y:b[o+1]/255*ratio*width,turn:b[o+2],d:new Uint8Array(b.subarray(o+3,o+35)),s:1});
+  for(const hit of Prints.locate(db,query)){
+   const ref=db.refs[hit.ref];
+   if(ref.value!==value || hit.count<need || best&&hit.count<=best.count)continue;
+   const via=known.get(ids[hit.ref]),[p,q,,r]=hit.corners,w=width*ref.ratio,[a,b2,c,d,e,f]=via.map;
+   const L=[(q[0]-p[0])/width,(q[1]-p[1])/width,(r[0]-p[0])/w,(r[1]-p[1])/w,p[0]/width,p[1]/width];
+   best={count:hit.count,face:via.face,map:[L[0]*a+L[2]*b2,L[1]*a+L[3]*b2,L[0]*c+L[2]*d,L[1]*c+L[3]*d,L[0]*e+L[2]*f+L[4],L[1]*e+L[3]*f+L[5]]};
   }
  }
- out[k]=best||{n:0,value:views[0][0]};
+ return best;
 }
-fs.writeFileSync(`work/pose-${name}-${shard}.json`,JSON.stringify(out));
-const v=Object.values(out);console.log(name,shard,v.length,'none',v.filter(x=>!x.n).length,'>=8',v.filter(x=>x.n>=8).length,'>=12',v.filter(x=>x.n>=12).length,'>=20',v.filter(x=>x.n>=20).length,Date.now()-t,'ms');
+const pack=({face,map})=>[OLDER.has(face)?1:CURRENT.has(face)?2:0,...map.map(v=>+v.toFixed(4))];
+const designs=main.filter(row=>row[3]<DESIGNS),drawn=Prints.index(designs,decode,{dense:true,keyBits:12}),drawnIds=[...byFace(designs).keys()];
+const out={main:{},small:{},search:{}};
+const faces=byFace(main.filter(row=>row[0]<=100));
+for(const [id,views] of faces)if(id>=DESIGNS){const hit=place(views,drawn,drawnIds,NEEDED);if(hit)known.set(id,hit)}
+// Views the drawings could not place may match a view that is already placed.
+for(let round=0;round<2;round++){
+ const rows=main.filter(row=>known.has(row[3])),db=Prints.index(rows,decode),ids=[...byFace(rows).keys()],found=[];
+ for(const [id,views] of faces)if(!known.has(id)){const hit=place(views,db,ids,NEEDED+1);if(hit)found.push([id,hit])}
+ for(const [id,hit] of found)known.set(id,hit);
+}
+for(const [id,hit] of [...known].sort((a,b)=>a[0]-b[0]))out.main[id]=pack(hit);
+for(const [name,file] of [['small','camera-prints.json'],['search','search-model.json']])
+ for(const [id,views] of byFace(read(file))){const hit=place(views,drawn,drawnIds,NEEDED);if(hit)out[name][id]=pack(hit)}
+fs.writeFileSync(process.argv[2]||path.join(__dirname,'..','poses.json'),JSON.stringify(out));
+console.log(Object.entries(out).map(([name,rows])=>name+' '+Object.keys(rows).length).join(', '),'placed');

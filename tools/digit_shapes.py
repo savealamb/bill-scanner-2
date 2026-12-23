@@ -1,3 +1,5 @@
+# How the digit shapes in serial-digits.json were averaged. Kept as a record: it needs the cut-out serials
+# from the UNCC photos and a list of the serials read by eye, which are not in this repository.
 # digit shapes from serials checked by eye. Zones whose current reading differs from a known serial by at most two digits
 # supply glyphs; at most 6 zones per bill so common bills do not dominate.
 import json,sys,re,base64,collections,numpy as np

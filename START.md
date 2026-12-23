@@ -1,16 +1,28 @@
-# Bill scanner
+# Bill Scanner
 
-Open `index.html` in a recent browser. Choose **Play sample** to watch a $1 and a $20 specimen move into view. The scanner reads the pictures each time. The sample total should reach $21.
+Count a fundraiser's cash box with a phone or a laptop. Open `index.html` in a recent browser. Nothing you photograph or type leaves the device.
 
-- **Open photo** reads one JPEG, PNG or WebP on your device. Choose a picture up to 20 MB and 48 megapixels, with an aspect ratio between 1:3 and 3:1. The scanner can check for a mirrored photo automatically. It draws results on your original image.
-- **Open camera** requests video only. If your browser restricts camera access to secure pages, use an HTTPS or localhost copy of the page. Hold bills flat, avoid reflections and move closer to small bills.
-- **Thorough scan** makes an extra pass for nearby bills. It takes longer and also rescans the current photo.
-- **Read total** speaks the estimated amount and denominations with a local English voice if one is available. Screen readers can also announce changes.
-- Select the mountain icon, **Choose wallpaper**, to use a JPEG, PNG or WebP of your own. It stays still, is never scanned and clears on reload. The curved arrow restores the lake.
-- Use the circular **Pause wallpaper** button at the top right to stop the animation. It also pauses during scans and starts still if your system requests reduced motion.
-- **Style**, at the bottom of the page, switches between four looks: Banknote, Glass, Night and Plain. The scanner works the same in each. Plain has no wallpaper. The choice is remembered in this browser as a single word.
-- **Stop** clears the result and releases the camera. The camera also stops when you hide the page.
+## 1. Count
+1. Spread a handful of bills face up, serial numbers showing. Choose **Open camera** and **Take photo**, or **Open photo**. No bills handy? Choose **Try a sample photo**, then do it again: the second sample contains two bills from the first.
+2. Check the outlines. Tap one to change its value or say it is not a bill. Tap an empty spot to add a bill the scanner missed.
+3. The scanner reads the serial number on each face-up bill. If it matches a bill you already counted, both numbers appear side by side and you decide.
+4. Choose **Add**. Repeat until the box is empty. **Remove** takes a handful out again, and **Undo remove** puts it back.
 
-Solid mint outlines count toward the visible total. A question mark or dashed gold outline means a region is still uncertain. On video a weak match needs another frame. A partial outline may extend past the visible print.
+## 2. Close the box
+Type the coins, the cash the box started with and the recorded sales. The page shows whether you are over or short. Enter how much to leave for next time and it lists which bills and coins to leave and which to take to the bank. **Print count sheet** makes one page with room for two people to sign. **Save CSV** makes a file for a spreadsheet.
 
-This is a US banknote recognition prototype. Coins and Canadian money are outside its scope. It cannot authenticate currency or determine collectible value. It can miss, misidentify or count a bill twice. Confirm any amount independently.
+The count stays in this browser until you choose **Start a new box**.
+
+## Good photos
+- Up to about eight bills at a time, flat and not covering each other's serials.
+- Near enough that you can read the serials in the photo yourself.
+- A bill lying face down is still counted, but its serial cannot be checked.
+
+## Limits
+- US bills from $1 to $100. No other currency. Coins are typed.
+- It cannot tell a real bill from a fake one.
+- It can miss or misread a bill, so look at every outline before you add. See [RESULTS.md](RESULTS.md) for how often.
+- The repeat check compares the eight digits, not the letters, so the page always asks and never removes a bill by itself.
+- A browser may block the camera on a page opened from a file. Open it over HTTPS or localhost, or use **Open photo**.
+
+**Live demo** plays the original moving sample. **Style**, the wallpaper buttons and **Read total** work as before.

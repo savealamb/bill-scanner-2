@@ -18,6 +18,10 @@ The two generated HTML files are identical. The runtime archive includes the rea
 
 ## Editing guide
 
+- `DESIGN.md` explains the counting flow. `cashbox.js` holds every sum in whole cents and has its own tests. `box-ui.js` never adds a photo to the box until the person presses Add.
+- A photo's worker sends the bills first, then one serial at a time. `Serials.decide` returns nothing unless the reading is trustworthy. Do not loosen it without the check in `RESULTS.md`.
+- `poses.json` belongs to the exact reference banks beside it. Refit it with `tools/` if a bank changes.
+
 - Change the layout and controls in `template.html`, `scanner.css` and `scanner.js`. Rebuild after edits.
 - `themes.css` holds the three alternate styles (Glass, Night, Plain) and `themes.js` the picker in the footer. Banknote is `scanner.css` on its own. A style sets colours, type, corners and shadows through the variables in its first rule; sizes and breakpoints stay in `scanner.css`, with `--title-scale` and `--amount-scale` for wider typefaces. Add `#style=glass` to the address to open the page in a style. The browser check runs the layout assertions in every style, so add a new style's name to that loop.
 - Glass does not blur the live wallpaper. `wallpaper.js` draws a small still copy of what lies behind the card into `#frost` whenever the layout or wallpaper changes, and dims it for bright wallpapers so light text keeps at least 4.5:1 contrast. Keep it that way: blurring behind an animating canvas is slow on phones.

@@ -1,6 +1,16 @@
-# Bill scanner
+# Bill Scanner
 
-A single offline web page that recognises US banknotes from the camera, a photo or a built-in sample, outlines each bill and adds up the total. Everything runs in the browser: no server, account or network access.
+Photograph a fundraiser's cash box a handful at a time. Get a count two people can sign.
+
+One offline web page. It outlines and adds up US bills, keeps a running total, reads serial numbers so a bill photographed twice is not counted twice, and closes the box: coins, over or short, next time's float and a printed count sheet. No server, account or network access.
+
+![Counting: a bill from the first handful turns up again](docs/count.jpg)
+
+| Close the box | On a phone |
+| --- | --- |
+| ![Coins, over or short, and the float split](docs/close.jpg) | ![The same question on a phone](docs/phone.jpg) |
+
+New in this version: [PATCH-NOTES.md](PATCH-NOTES.md). How well it works: [RESULTS.md](RESULTS.md). How to use it: [START.md](START.md).
 
 It comes in four switchable styles. Banknote is the default.
 
@@ -14,17 +24,19 @@ It comes in four switchable styles. Banknote is the default.
 
 ![The four styles on a phone](docs/styles/phones.jpg)
 
-This is a recognition prototype. It cannot authenticate currency, and it can miss, misread or double-count a bill. [RESULTS-SCANNER.md](RESULTS-SCANNER.md) gives the measured scope.
+It cannot tell a real bill from a fake one, and it can miss or misread a bill. Check the outlines before you add a handful.
 
 ## Build and check
 
-Needs Python 3.11 or newer. Only the browser check needs Playwright.
+Needs Python 3.11 or newer. The browser checks need Playwright, the arithmetic check Node.
 
 ```sh
-python3 build.py                                  # writes index.html and dist/index.html (about 21 MB)
+python3 build.py                                  # writes index.html and dist/index.html (about 24 MB)
 python3 -m pip install playwright==1.60.0
 python3 -m playwright install chromium
-python3 test_browser.py dist/index.html
+python3 test_browser.py dist/index.html           # scanner, styles, camera
+python3 test/flow_check.py dist/index.html        # counting and closing the box
+node --test test/                                 # cash arithmetic
 ```
 
 Open `index.html` in a recent browser. [START.md](START.md) is the user guide.
@@ -34,11 +46,16 @@ Open `index.html` in a recent browser. [START.md](START.md) is the user guide.
 | Path | What it holds |
 | --- | --- |
 | `template.html`, `scanner.css`, `scanner.js` | Page layout, the default style and the controls |
+| `box-ui.js`, `box.css` | Reviewing a photo, the running box, repeat questions |
+| `serials.js`, `serial-digits.json` | Reading serial numbers |
+| `cashbox.js` | Money arithmetic, float split, CSV. No page code |
+| `close.html`, `close.css`, `close-ui.js` | The Close screen and the printed sheet |
+| `poses.json`, `tools/` | Where each reference sits on the official design, and the scripts that worked it out |
 | `themes.css`, `themes.js` | The Glass, Night and Plain styles and the style picker |
 | `wallpaper.js`, `twilight.webp` | The animated lake wallpaper and the still backdrop for Glass |
 | `prints.js`, `camera-matcher.js`, `camera-loop.js`, `rescue.js` | Recognition: feature matching, live tracking and confirmation |
 | `*-model.json`, `camera-prints.json`, `*-calibration.json`, `scan-policy.json` | Fitted reference banks and settings, checked by `model.sha256` |
-| `examples.json` | The two marked specimen images used by the sample |
+| `samples/`, `examples.json` | Two sample photos and the specimen images in the live demo |
 | `build.py`, `render_prints.py` | Fold everything into one page |
 | `test_browser.py` | Offline browser check of scanning, camera handling, speech, styles and layout |
 | `HANDOFF.md`, `ARTWORK.md`, `NOTICE.md` | Editing notes, wallpaper source, credits and licences |

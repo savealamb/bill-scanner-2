@@ -1,3 +1,4 @@
+# How the letter shapes in serial-digits.json were averaged. Kept as a record, like digit_shapes.py.
 # letter shapes beside the digits, from the same hand-checked serials. Adds "letters" to serial-digits.json
 import json,re,glob,base64,collections,numpy as np
 from PIL import Image
