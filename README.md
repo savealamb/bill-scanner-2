@@ -37,7 +37,7 @@ python3 -m playwright install chromium
 python3 test_browser.py dist/index.html           # scanner, styles, camera
 python3 test/flow_check.py dist/index.html        # saving, closing the box, bad files
 python3 test/review_check.py dist/index.html      # correcting, removing and repeated bills
-node --test test/                                 # cash arithmetic
+node --test test/cashbox.test.js                  # cash arithmetic
 ```
 
 Open `index.html` in a recent browser. [START.md](START.md) is the user guide.

@@ -11,7 +11,7 @@ At kickoff the scanner showed one estimated total for whatever was in view. Noth
 - `cashbox.js` — arithmetic and state only. No DOM. Runs in Node for tests.
 - `serials.js` — flattens a bill from the full-size photo and compares serials. No DOM beyond canvases passed in.
 - `box-ui.js`, `box.css` — the screens.
-- `test/` — `node --test test/`
+- `test/` — `node --test test/cashbox.test.js`
 
 ## Rules
 - Money is integer cents everywhere in `cashbox.js`.
