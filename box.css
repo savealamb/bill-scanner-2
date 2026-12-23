@@ -47,8 +47,10 @@ h2 { font: 500 23px/1.25 var(--display); margin: 0 0 12px }
 
 dialog {
   width: min(410px, calc(100vw - 28px)); border: 0; border-radius: 12px; padding: 22px 22px 20px;
-  background: var(--paper); color: var(--ink); box-shadow: 0 24px 70px #00140ec9;
+  background: var(--dialog, var(--paper)); color: var(--ink); box-shadow: 0 24px 70px #00140ec9;
 }
+:root[data-style="glass"] { --dialog: #0d3b30 }
+:root[data-style="night"] { --dialog: #121b18 }
 dialog::backdrop { background: #02150fa8 }
 dialog p { margin: 0 0 16px; line-height: 1.5 }
 #picker-picture:empty { display: none }
@@ -58,7 +60,7 @@ dialog p { margin: 0 0 16px; line-height: 1.5 }
 .values button[aria-pressed="true"] { background: var(--primary-bg, var(--ink)); color: var(--primary-ink, #fffef2) }
 .row { display: flex; gap: 8px; margin-top: 14px }
 .row button { flex: 1; font-size: 14px }
-dialog .danger { color: #fffef2; background: #832f1e; border-color: #832f1e }
+dialog .danger { color: #fffef2; background: #8f3421; border-color: #8f3421 }
 @media (max-width: 760px) {
   .bar { flex-wrap: wrap; row-gap: 6px !important }
   .steps { order: 3; flex: 1 0 100%; padding: 0; border: 0 }

@@ -146,7 +146,7 @@ function pick(bill){
  const picture=pictureOf(bill);byId('picker-picture').replaceChildren(...(picture&&!bill.fresh?[picture]:[]));
  for(const button of picker.querySelectorAll('[data-cents]'))button.setAttribute('aria-pressed',String(!bill.fresh && Number(button.dataset.cents)===bill.cents));
  byId('not-a-bill').hidden=!!bill.fresh;
- picker.showModal();
+ picker.showModal();picker.querySelector('[aria-pressed="true"]')?.focus();
 }
 picker.addEventListener('click',event=>{if(event.target===picker)picker.close()});
 picker.addEventListener('close',()=>{
