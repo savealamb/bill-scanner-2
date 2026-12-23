@@ -290,6 +290,9 @@ const CashBox=(()=>{
     const repeatOf=b.repeatOf===undefined?null:b.repeatOf;
     if(repeatOf!==null&&typeof repeatOf!=='string')return null;
     const bill={id:b.id,cents:b.cents,how:b.how,serial:b.serial===undefined?null:b.serial,repeatOf};
+    // What little could be seen of an unread serial, kept to compare with later photos.
+    if(b.faint&&Array.isArray(b.faint.rows)&&b.faint.rows.every(r=>/^\d{160}$/.test(r))&&typeof b.faint.picture==='string'&&b.faint.picture.startsWith('data:image/jpeg;base64,'))
+     bill.faint={rows:b.faint.rows,picture:b.faint.picture};
     bills.push(bill);all.push(bill);
    }
    handfuls.push({id:h.id,at:h.at,bills});

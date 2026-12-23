@@ -3,9 +3,9 @@
 Count a fundraiser's cash box with a phone or a laptop. Open `index.html` in a recent browser. Nothing you photograph or type leaves the device.
 
 ## 1. Count
-1. Spread a handful of bills face up, serial numbers showing. Choose **Open camera** and **Take photo**, or **Open photo**. No bills handy? Choose **Try a sample photo**, then do it again: the second sample contains two bills from the first.
+1. Spread a handful of bills face up, serial numbers showing. Choose **Open camera** and **Take photo**, or **Open photo**. No bills handy? Choose **Try a sample photo**, then do it again: the second sample contains three bills from the first.
 2. Check the outlines. Tap one to change its value or say it is not a bill. Tap an empty spot to add a bill the scanner missed.
-3. The scanner reads the serial number on each face-up bill. If it matches a bill you already counted, both numbers appear side by side and you decide.
+3. The scanner reads the serial number on each face-up bill. If it matches a bill you already counted, both numbers appear side by side and you decide. If a serial cannot be read and you have already counted bills of that value, the page asks whether the bill is new. It never adds such a bill without asking.
 4. Choose **Add**. Repeat until the box is empty. **Remove** takes a handful out again, and **Undo remove** puts it back.
 
 ## 2. Close the box

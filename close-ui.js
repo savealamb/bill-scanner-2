@@ -273,13 +273,14 @@ const CloseView=(()=>{
   if(hs.length){
    const ph=sheetSection('cs-sec cs-photos','Handful photos');
    const shots=make('div','cs-shots');
-   let repeats=0;
+   let repeats=0,blind=0;
    hs.forEach((h,i)=>{
     const bills=h&&Array.isArray(h.bills)?h.bills:[];
     let total=0;
     for(const b of bills){
      if(!b)continue;
      if(b.repeatOf){repeats++;continue}
+     if(!b.serial)blind++;
      if(typeof b.cents==='number'&&Number.isFinite(b.cents))total+=b.cents;
     }
     const fig=make('figure','cs-shot');
@@ -301,6 +302,7 @@ const CloseView=(()=>{
    });
    ph.appendChild(shots);
    if(repeats>0)ph.appendChild(make('p','cs-repeats',repeats===1?'1 bill was set aside as a repeat and not counted.':repeats+' bills were set aside as repeats and not counted.'));
+   if(blind>0)ph.appendChild(make('p','cs-repeats',(blind===1?'1 counted bill':blind+' counted bills')+' had no readable serial, so a repeat could have been missed.'));
    frag.appendChild(ph);
   }
 

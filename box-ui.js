@@ -44,8 +44,13 @@ function change(edit){edit(box);save();renderBox();CloseView.render()}
 // One photo under review. Nothing reaches the box until the person adds it.
 let review=null,shutterLabel='';
 const reviewing=()=>!!review;
-const counted=bill=>!bill.gone && !bill.ask && bill.repeat?.state!=='same' && bill.repeat?.state!=='ask';
+const sameValue=cents=>box.handfuls.flatMap(h=>h.bills).filter(b=>b.cents===cents && !b.repeatOf);
+// No serial to compare, and an earlier photo holds bills of this value: only the person can say whether it is new.
+const unsure=bill=>review.serialsDone && !bill.gone && !bill.ask && !bill.serial && !bill.repeat && !bill.vouched && sameValue(bill.cents).length>0;
+const counted=bill=>!bill.gone && !bill.ask && bill.repeat?.state!=='same' && bill.repeat?.state!=='ask' && !unsure(bill);
 const openQuestions=()=>review.bills.filter(b=>!b.gone && (b.ask || b.repeat?.state==='ask'));
+// Bills without a serial share one question, unless the person wants to go through them.
+const questionCount=()=>{const n=review.bills.filter(unsure).length;return openQuestions().length+(review.singly?n:Math.min(1,n))};
 function thumbnailOf(canvas,longest=520){
  const scale=Math.min(1,longest/Math.max(canvas.width,canvas.height)),small=document.createElement('canvas');
  small.width=Math.round(canvas.width*scale);small.height=Math.round(canvas.height*scale);
@@ -73,14 +78,16 @@ function takeSerial(index,read){
  if(bill && read){
   const canvas=document.createElement('canvas');canvas.width=read.picture.width;canvas.height=read.picture.height;
   canvas.getContext('2d').putImageData(read.picture,0,0);
-  bill.serial={digits:read.text,picture:canvas.toDataURL('image/jpeg',.8)};
+  const picture=canvas.toDataURL('image/jpeg',.8);
+  if(read.text)bill.serial={digits:read.text,picture};else bill.faint={rows:read.faint,picture};
   findRepeat(bill);
  }
  drawReview();
 }
 function finishSerials(){if(review){review.serialsDone=true;drawReview();announce.textContent=speechText}}
 function findRepeat(bill){
- const digits=bill.serial?.digits;if(!digits)return;
+ const digits=bill.serial?.digits;
+ if(!digits){findLikely(bill);return}
  const here=review.bills.find(b=>b!==bill && !b.gone && b.index<bill.index && b.serial?.digits===digits);
  if(here){
   bill.repeat={state:'ask',of:here.repeat?.of||here.id,place:'another outline in this photo',picture:here.serial.picture};return;
@@ -88,6 +95,19 @@ function findRepeat(bill){
  for(const [n,handful] of box.handfuls.entries())for(const old of handful.bills)if(old.serial?.digits===digits){
   bill.repeat={state:'ask',of:old.repeatOf||old.id,place:'handful '+(n+1),picture:old.serial.picture};return;
  }
+ findLikely(bill);
+}
+// One of the two serials was too unclear to read. If the other explains what can be seen of it, ask.
+const LIKELY={fit:.60,gap:.03};
+function findLikely(bill){
+ let best=null;
+ for(const [n,handful] of box.handfuls.entries())for(const old of handful.bills){
+  const rows=bill.serial?old.faint?.rows:bill.faint?.rows,digits=bill.serial?.digits||old.serial?.digits;
+  const match=rows && digits && !(bill.serial && old.serial) && Serials.resemble(rows,digits);
+  if(match && match.fit>=LIKELY.fit && match.gap<=LIKELY.gap && (!best || match.fit-match.gap>best.score))
+   best={score:match.fit-match.gap,of:old.repeatOf||old.id,place:'handful '+(n+1),picture:(old.serial||old.faint).picture};
+ }
+ if(best)bill.repeat={state:'ask',likely:true,of:best.of,place:best.place,picture:best.picture};
 }
 
 // When a bill turns out not to be one, its repeats have to be compared again with what is left.
@@ -102,9 +122,9 @@ function focusNext(){
 const marks=byId('marks'),questions=byId('questions'),addButton=byId('add'),picker=byId('picker');
 function drawReview(){
  if(!review)return;
- const asked=openQuestions()[0];
- paint(review.bills.filter(b=>!b.gone && b.box).map(b=>({box:b.box,corners:b.corners,accepted:counted(b),tentative:!counted(b),asked:b===asked,
-  label:dollars(b.cents)+(b.repeat?.state==='same'?' · left out':b.repeat?.state==='ask'?' · repeat?':b.ask?'?':'')})));
+ const open=openQuestions(),asked=open.length?open.slice(0,1):review.singly?review.bills.filter(unsure).slice(0,1):review.bills.filter(unsure);
+ paint(review.bills.filter(b=>!b.gone && b.box).map(b=>({box:b.box,corners:b.corners,accepted:counted(b),tentative:!counted(b),asked:asked.includes(b),
+  label:dollars(b.cents)+(b.repeat?.state==='same'?' · left out':b.repeat?.state==='ask'?' · repeat?':b.ask?'?':unsure(b)?' · new?':'')})));
  drawMarks();drawQuestions();drawTally();
 }
 function drawMarks(){
@@ -112,7 +132,7 @@ function drawMarks(){
  marks.replaceChildren(...review.bills.filter(b=>!b.gone && b.box).map((b,i)=>{
   const [x,y,w,h]=b.box,left=Math.max(0,x),top=Math.max(0,y),right=Math.min(view.width,x+w),bottom=Math.min(view.height,y+h);
   const button=make('button',{type:'button','data-bill':b.id,'aria-label':'Bill '+(i+1)+', '+dollars(b.cents)+
-   (b.repeat?.state==='same'?', left out as a repeat':b.ask?', not sure':'')+'. Change.',onclick:()=>pick(b)});
+   (b.repeat?.state==='same'?', left out as a repeat':b.ask?', not sure':unsure(b)?', serial not readable':'')+'. Change.',onclick:()=>pick(b)});
   button.style.cssText=`left:${100*left/view.width}%;top:${100*top/view.height}%;width:${100*Math.max(20,right-left)/view.width}%;height:${100*Math.max(20,bottom-top)/view.height}%`;
   return button;
  }));
@@ -130,25 +150,40 @@ function pictureOf(bill){
  layer.drawImage(view,0,0);return canvas;
 }
 function drawQuestions(){
- const key=openQuestions().map(b=>b.id+(b.ask?'a':'r'+b.repeat.of)).join();
+ const blind=review.bills.filter(unsure);
+ const key=openQuestions().map(b=>b.id+(b.ask?'a':'r'+b.repeat.of)).join()+'|'+(review.singly?'1':'')+blind.map(b=>b.id+b.cents).join();
  // Leave the buttons alone while nothing about the questions has changed, so focus survives progress updates.
  if(questions.dataset.key===key)return;
  questions.dataset.key=key;
  const next=openQuestions()[0];
- if(!next){questions.replaceChildren();return}
- const left=openQuestions().length,answer=(label,main,act)=>make('button',{type:'button',class:main?'main':'',onclick:()=>{act();drawReview();focusNext()}},label);
- if(next.ask){
+ if(!next && !blind.length){questions.replaceChildren();return}
+ const left=questionCount(),answer=(label,main,act)=>make('button',{type:'button',class:main?'main':'',onclick:()=>{act();drawReview();focusNext()}},label);
+ if(!next)drawBlind(blind,answer);
+ else if(next.ask){
   questions.replaceChildren(make('div',{class:'ask'},make('p',{},'Is this a '+dollars(next.cents)+' bill?'),pictureOf(next),
    make('div',{class:'answers'},answer('Yes, '+dollars(next.cents),true,()=>{next.ask=false}),
     make('button',{type:'button',onclick:()=>pick(next)},'Something else'))));
  }else{
   const strip=(label,src)=>make('figure',{},make('img',{src,alt:'Serial number, '+label}),make('figcaption',{},label));
-  questions.replaceChildren(make('div',{class:'ask twin'},make('p',{},'Already counted? This '+dollars(next.cents)+' has the same serial digits as one in '+(next.repeat.place.startsWith('another')?'this photo':next.repeat.place)+'.'),
-   strip('This photo',next.serial.picture),strip(next.repeat.place.startsWith('another')?'Same photo':next.repeat.place[0].toUpperCase()+next.repeat.place.slice(1),next.repeat.picture),
+  questions.replaceChildren(make('div',{class:'ask twin'},make('p',{},next.repeat.likely?'Already counted? One of these serials is hard to read, but this '+dollars(next.cents)+' looks like one in '+next.repeat.place+'.':
+    'Already counted? This '+dollars(next.cents)+' has the same serial digits as one in '+(next.repeat.place.startsWith('another')?'this photo':next.repeat.place)+'.'),
+   strip('This photo',(next.serial||next.faint).picture),strip(next.repeat.place.startsWith('another')?'Same photo':next.repeat.place[0].toUpperCase()+next.repeat.place.slice(1),next.repeat.picture),
    make('div',{class:'answers'},answer('Same bill, leave it out',true,()=>{next.repeat.state='same'}),
     answer('Different bill, count it',false,()=>{next.repeat.state='different'}))));
  }
  if(left>1)questions.firstChild.append(make('p',{class:'more'},plural(left-1,'more question')+' after this'));
+}
+// No serial, so no evidence either way. Neither answer is suggested.
+function drawBlind(bills,answer){
+ const cut=b=>b.how==='added'?null:pictureOf(b),one=bills.length===1||review.singly,first=bills[0];
+ const leave=()=>{const old=sameValue(first.cents),of=old.filter(b=>!b.serial).pop()||old.pop();first.repeat={state:'same',of:of.id}};
+ questions.replaceChildren(one?
+  make('div',{class:'ask'},make('p',{},'The serial on this '+dollars(first.cents)+' cannot be read. Was the bill in an earlier photo?'),cut(first),
+   make('div',{class:'answers'},answer('No, count it',false,()=>{first.vouched=true}),answer('Yes, leave it out',false,leave))):
+  make('div',{class:'ask'},make('p',{},'The serials on '+bills.length+' bills cannot be read. Were any of them in an earlier photo?'),
+   make('div',{class:'cuts'},...bills.map(cut)),
+   make('div',{class:'answers'},answer('No, count all '+bills.length,false,()=>{for(const b of bills)b.vouched=true}),
+    answer('Go one by one',false,()=>{review.singly=true}))));
 }
 let picking=null;
 function pick(bill){
@@ -229,24 +264,26 @@ function drawTally(){
  byId('count').textContent=bills;byId('billLabel').textContent=bills===1?'Bill':'Bills';
  document.querySelector('.lens').classList.toggle('active',bills>0);
  items.replaceChildren(...[...counts].sort((a,b)=>a[0]-b[0]).map(([c,n])=>chip(n+' × '+dollars(c))));
- byId('running').textContent=review && box.handfuls.length?'In the box so far: '+dollars(inBox):'';
+ const blind=box.handfuls.flatMap(h=>h.bills).filter(b=>!b.repeatOf && !b.serial).length;
+ byId('running').textContent=review?box.handfuls.length?'In the box so far: '+dollars(inBox):'':
+  blind?plural(blind,'bill has','bills have')+' no readable serial, so the page may not notice '+(blind===1?'it':'them')+' in another photo.':'';
  readout.textContent=(review?'This handful: ':'Bills in the box: ')+dollars(cents)+', '+plural(bills,'bill');
  speechText=(review?'This handful, ':'Bills in the box, ')+(cents/100)+' US dollar'+(cents===100?'':'s')+'. '+
   [...counts].sort((a,b)=>a[0]-b[0]).map(([c,n])=>n+' '+c/100+' dollar bill'+(n===1?'':'s')).join(', ')+(bills?'.':'');
  byId('to-close').hidden=!!review || mode!=='idle' || !box.handfuls.length;
- const open=review?openQuestions().length:0,busy=review && !review.serialsDone;
+ const open=review?questionCount():0,busy=review && !review.serialsDone;
  document.body.classList.toggle('reviewing',!!review);
  for(const id of ['camera','photo','sample'])byId(id).hidden=!!review || mode==='camera' || (id==='sample' && samplesUsed>=samplePhotos.length);
  byId('shutter').hidden=mode!=='camera';
  byId('intro').hidden=!!review || mode!=='idle' || box.handfuls.length>0;
- byId('sample').textContent=samplesUsed?'Try the next one: two bills repeat':'Try a sample photo';
+ byId('sample').textContent=samplesUsed?'Try the next one: three bills repeat':'Try a sample photo';
  addButton.hidden=byId('discard').hidden=byId('add-missed').hidden=!review;
  if(!review)return;
  addButton.disabled=busy || open>0 || !bills;
  const total=review.bills.filter(b=>b.index>=0).length;
  addButton.textContent=busy?'Checking serials, '+Math.min(review.read,total)+' of '+total:open?plural(open,'question')+' to answer first':
   bills?'Add '+plural(bills,'bill')+' · '+dollars(cents):'Nothing to add';
- const seen=review.bills.filter(b=>!b.gone),read=seen.filter(b=>b.serial).length,out=seen.filter(b=>b.repeat?.state==='same').length;
+ const seen=review.bills.filter(b=>!b.gone),read=seen.filter(b=>b.serial||b.repeat?.likely).length,out=seen.filter(b=>b.repeat?.state==='same').length;
  message.textContent=busy?'':!seen.length?'No bills found. Tap a bill in the photo to add it yourself, or take another photo closer up.':
   (out?plural(out,'repeat')+' left out. ':'')+(review.mirrored?'This photo is mirrored, so serials were not checked.':
   read===seen.length?'Every serial was checked for repeats.':
@@ -254,12 +291,12 @@ function drawTally(){
 }
 // Say why a serial is missing, since the person can fix it.
 function unread(seen){
- const down=seen.filter(b=>b.down && !b.serial).length,rest=seen.filter(b=>!b.down && !b.serial).length;
-return (down?plural(down,'bill is','bills are')+' face down. ':'')+(rest?plural(rest,'serial is','serials are')+' covered or unclear. ':'')+
+ const blank=seen.filter(b=>!b.serial && !b.repeat?.likely),down=blank.filter(b=>b.down).length,rest=blank.length-down;
+ return (down?plural(down,'bill is','bills are')+' face down. ':'')+(rest?plural(rest,'serial is','serials are')+' covered or unclear. ':'')+
   'To check for repeats, retake the photo with '+(down?'every bill face up.':'the serials showing.');
 }
 addButton.onclick=()=>{
- const bills=review.bills.filter(b=>!b.gone).map(b=>({id:b.id,cents:b.cents,how:b.how,serial:b.serial,repeatOf:b.repeat?.state==='same'?b.repeat.of:null}));
+ const bills=review.bills.filter(b=>!b.gone).map(b=>({id:b.id,cents:b.cents,how:b.how,serial:b.serial,faint:b.serial?null:b.faint||null,repeatOf:b.repeat?.state==='same'?b.repeat.of:null}));
  const id=newId(),thumb=review.thumb,added=bills.filter(b=>!b.repeatOf);
  if(review.sample)samplesUsed++;
  lastShot={id,src:thumbnailOf(view,1200)};

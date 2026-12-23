@@ -4,7 +4,7 @@ The first version could tell you what was in front of the camera. Then the numbe
 
 ## Added
 - **A running count.** Photograph the box a handful at a time and the total adds up. It is still there if the page closes.
-- **"Already counted?"** Bill Scanner reads the serial numbers it can see. Photograph the same bill twice and it shows you both numbers and asks, so it is not counted twice.
+- **"Already counted?"** Bill Scanner reads the serial numbers it can see. Photograph the same bill twice and it shows you both numbers and asks. If it cannot read a serial, it asks you instead of adding the bill quietly.
 - **Tap to fix.** Every outline is a button. Change a value, remove something that is not a bill, or tap an empty spot to add one that was missed.
 - **Close the box.** Type the coins, starting cash and sales. See at once if you are over or short.
 - **Next time's float, picked for you.** Say how much to leave in the box and it lists which bills and coins to keep and which to bank.

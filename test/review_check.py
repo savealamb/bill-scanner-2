@@ -111,6 +111,49 @@ with sync_playwright() as pw:
     check('a serial that fits one place over is left blank', reads['close'] is None, reads)
     check('a serial with no close rival is read', reads['clear'] == '16274786', reads)
     check('two copies one place apart tie, so nothing is guessed', reads['both'] is None, reads)
+    # A bill with no readable serial is never added in silence once it could be a repeat.
+    page.click('#go-count'); page.reload()
+    page.evaluate('''()=>{
+      window.start=(...bills)=>{mode='photo';stage.classList.add('photo');view.width=800;view.height=600;
+        beginReview(bills.map(([v],i)=>({value:v,accepted:true,label:'',box:[20+190*i,100,150,70],corners:null,flat:null})));
+        bills.forEach(([v,read],i)=>takeSerial(i,read&&{...read,picture:new ImageData(20,6)}));finishSerials()};
+      // A row in which each digit shows at .8 and the runner-up at .78.
+      window.row=t=>[...t].map(c=>Array.from({length:10},(_,d)=>d===+c?'80':d===(+c+2)%10?'78':'30').join('')).join('');
+      window.unread=t=>({text:null,faint:[row(t)]});window.clear=t=>({text:t})}''')
+    ask = lambda: page.locator('#questions p').first.inner_text() if page.locator('#questions p').count() else ''
+    page.evaluate("start([1,clear('11112222')],[1,null],[5,unread('16885877')])")
+    check('a first photo needs no answers', not ask() and amount() == '$7', (ask(), amount()))
+    add.click()
+    check('the box says two bills have no serial', '2 bills have no readable serial' in page.locator('#running').inner_text(), page.locator('#running').inner_text())
+    page.reload()
+    page.evaluate('''()=>{
+      window.start=(...bills)=>{mode='photo';stage.classList.add('photo');view.width=800;view.height=600;
+        beginReview(bills.map(([v],i)=>({value:v,accepted:true,label:'',box:[20+190*i,100,150,70],corners:null,flat:null})));
+        bills.forEach(([v,read],i)=>takeSerial(i,read&&{...read,picture:new ImageData(20,6)}));finishSerials()};
+      window.row=t=>[...t].map(c=>Array.from({length:10},(_,d)=>d===+c?'80':d===(+c+2)%10?'78':'30').join('')).join('');
+      window.unread=t=>({text:null,faint:[row(t)]});window.clear=t=>({text:t})}''')
+    page.evaluate("start([5,clear('16885877')])")
+    check('a clear serial is matched to an earlier unclear one, even after a reload', 'hard to read' in ask() and amount() == '$0', (ask(), amount()))
+    page.click('#discard')
+    page.evaluate("start([1,unread('11112222')])")
+    check('an unclear serial is matched to an earlier clear one', 'hard to read' in ask() and amount() == '$0', (ask(), amount()))
+    page.click('#discard')
+    page.evaluate("start([1,unread('55667788')],[1,null],[20,null])")
+    check('bills with nothing to go by share one question', '2 bills cannot be read' in ask() and amount() == '$20' and add.is_disabled(), (ask(), amount()))
+    page.get_by_role('button', name='Go one by one').click()
+    page.get_by_role('button', name='Yes, leave it out').click()
+    check('one can be left out', amount() == '$20' and 'cannot be read' in ask(), (ask(), amount()))
+    page.get_by_role('button', name='No, count it').click()
+    check('and the other counted', amount() == '$21' and not ask() and add.is_enabled(), (ask(), amount()))
+    page.click('#discard')
+    page.evaluate("start([1,null],[1,null])")
+    page.get_by_role('button', name='No, count all 2').click()
+    check('or all counted at once', amount() == '$2' and not ask(), (ask(), amount()))
+    page.click('#discard')
+    page.evaluate("start([20,clear('99998888')])")
+    page.click('#add-missed'); page.click('#picker [data-cents="100"]'); settle()
+    check('a bill added by hand is asked about too', 'cannot be read' in ask() and amount() == '$20', (ask(), amount()))
+    page.click('#discard')
     check('no page errors', not errors, errors)
     browser.close()
 sys.exit(bool(fails))

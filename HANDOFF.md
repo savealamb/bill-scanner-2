@@ -12,6 +12,7 @@ python3 build.py
 python3 -m pip install playwright==1.60.0
 python3 -m playwright install chromium
 python3 test_browser.py dist/index.html
+python3 test/sample_check.py dist/index.html   # both sample photos against a count made by eye
 ```
 
 The two generated HTML files are identical. The runtime archive includes the ready-to-open page and a short guide. The browser needs camera permission and may require HTTPS or localhost. The sample and photo modes work offline.
@@ -19,7 +20,7 @@ The two generated HTML files are identical. The runtime archive includes the rea
 ## Editing guide
 
 - `DESIGN.md` explains the counting flow. `cashbox.js` holds every sum in whole cents and has its own tests. `box-ui.js` never adds a photo to the box until the person presses Add.
-- A photo's worker sends the bills first, then one serial at a time. `Serials.decide` returns nothing unless the reading is trustworthy. Do not loosen it without the check in `RESULTS.md`.
+- A photo's worker sends the bills first, then one serial at a time. `Serials.decide` returns nothing unless the reading is trustworthy. Do not loosen it without the check in `RESULTS.md`. `Serials.resemble` compares an unclear row with a known serial; a match may only ever lead to a question.
 - `poses.json` belongs to the exact reference banks beside it. Refit it with `tools/` if a bank changes.
 
 - Change the layout and controls in `template.html`, `scanner.css` and `scanner.js`. Rebuild after edits.

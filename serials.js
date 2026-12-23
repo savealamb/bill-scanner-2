@@ -160,6 +160,23 @@ const Serials=(()=>{
   if(good.length===2&&a.text!==b.text)return null; // Two clear copies that disagree cannot both be this bill's serial.
   return good.length?{...good[0],margin:margin(good[0]),both:false}:null;
  }
+ // A copy's possible rows as text: two characters for each of the ten digit scores in each of the eight places.
+ const trace=z=>z.options.map(o=>o.digits.flatMap(d=>d.scores.map(v=>String(Math.max(0,Math.min(99,Math.round(100*v)))).padStart(2,'0'))).join(''));
+ // How well a known serial explains an unclear row. fit: how strongly its digits show. gap: how much better
+ // the best eight digits would do. A match is only ever a reason to ask.
+ function resemble(faint,text){
+  let best=null;
+  for(const row of faint||[]){
+   if(typeof row!=='string'||row.length!==160)continue;
+   let fit=0,gap=0,worst=0;
+   for(let i=0;i<8;i++){
+    const v=Array.from({length:10},(_,d)=>+row.substr(20*i+2*d,2)/100),mine=v[+text[i]],off=Math.max(...v)-mine;
+    fit+=mine/8;gap+=off/8;worst=Math.max(worst,off);
+   }
+   if(!best||fit-gap>best.fit-best.gap)best={fit,gap,worst};
+  }
+  return best;
+ }
  // Flatten the two serial areas of one bill from the full-size photo and read them.
  function readBill(hit,source,viewWidth,makeCanvas){
   if(!hit.flat?.kind||hit.mirrored||!(hit.accepted||hit.tentative))return null;
@@ -176,13 +193,19 @@ const Serials=(()=>{
    for(let i=0;i<data.length;i++)data[i]=(77*rgba[4*i]+150*rgba[4*i+1]+29*rgba[4*i+2])>>8;
    const zone=readZone({w,h,data});if(zone)zone.layer=layer;return zone;
   });
-  const read=decide(...zones);if(!read)return null;
   // Keep a picture of the whole serial, letters included, for the person to compare.
-  const xs=read.digits.map(q=>q.at[0]),ys=read.digits.map(q=>q.at[1]);
-  const x0=Math.max(0,Math.min(...xs)-66),y0=Math.max(0,Math.min(...ys)-7);
-  const w=Math.min(read.layer.canvas.width,Math.max(...xs)+gw+40)-x0,h=Math.min(read.layer.canvas.height,Math.max(...ys)+gh+7)-y0;
-  return {text:read.text,both:read.both,score:read.score,margin:read.margin,picture:read.layer.getImageData(x0,y0,w,h)};
+  const strip=({digits,layer})=>{
+   const xs=digits.map(q=>q.at[0]),ys=digits.map(q=>q.at[1]);
+   const x0=Math.max(0,Math.min(...xs)-66),y0=Math.max(0,Math.min(...ys)-7);
+   const w=Math.min(layer.canvas.width,Math.max(...xs)+gw+40)-x0,h=Math.min(layer.canvas.height,Math.max(...ys)+gh+7)-y0;
+   return layer.getImageData(x0,y0,w,h);
+  };
+  const read=decide(...zones);
+  if(read)return {text:read.text,both:read.both,score:read.score,margin:read.margin,picture:strip(read)};
+  // Not clear enough to read, but perhaps enough to recognise a serial that is already known.
+  const best=zones.filter(Boolean).sort((a,b)=>b.score-a.score)[0];
+  return best?{text:null,faint:zones.filter(Boolean).flatMap(trace),picture:strip(best)}:null;
  }
- return {decide,fuse,readBill,WIDTH,HEIGHT,ZONES,zonesFor,load,readZone};
+ return {decide,fuse,resemble,readBill,WIDTH,HEIGHT,ZONES,zonesFor,load,readZone};
 })();
 if(typeof module!=='undefined')module.exports=Serials;

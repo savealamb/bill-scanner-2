@@ -43,9 +43,11 @@ This page is a later build. Two of the faults above had a known cause, so they w
 - A serial that would read almost as well one place to the side is now left blank. Before that change, 2 of 205 readings on the photos used for building were wrong this way, a letter taken for a digit. The build that was tested made the same two mistakes. An earlier edition of this page said there were none. After the fix it reads 198 on those photos, all correct by eye. It gave up 5 correct readings to be rid of the 2 wrong ones.
 
 ## What this means for repeats
-A repeat is caught only when both photos of the bill are read. If misses are unrelated, the unseen test's 88% twice is about 77%: roughly three in four face-up bills photographed twice would be caught. That is arithmetic, not a separate test. The December version caught none, because it read no serials and remembered nothing.
+A repeat is caught only when both photos of the bill are read. If misses are unrelated, the unseen test's 88% twice is about 77%: roughly three in four face-up bills photographed twice would be recognized by number. That is arithmetic, not a separate test. The December version caught none, because it read no serials and remembered nothing.
 
-A bill lying face down cannot be checked. The page says how many serials it could not check.
+The rest are no longer added quietly. If a serial is too unclear to read but looks like one already counted, the page shows both and asks. If there is nothing to compare and an earlier photo holds bills of the same value, the page asks whether the bill is new. A bill lying face down always ends in that question. In a first photo there is nothing to compare with, so no question is asked, and the page notes how many bills have no readable serial.
+
+The two sample photos show why. Claude read every bill in both full-size pictures by eye: seven different bills, **$20**, three of them in both photos. An earlier build counted $21, because one repeated $1 had an unclear serial and was added without a word. `test/sample_check.py` now holds the page to the count made by eye. That count is the authority in the test; it was not taken from the page.
 
 ## Read these numbers with care
 - The 124 readings come from 14 different bills photographed again and again, not 124 different bills.

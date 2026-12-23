@@ -2,7 +2,7 @@
 
 Photograph a fundraiser's cash box a handful at a time. Get a count two people can sign.
 
-One offline web page. It outlines and adds up US bills, keeps a running total, reads serial numbers so a bill photographed twice is not counted twice, and closes the box: coins, over or short, next time's float and a printed count sheet. No server, account or network access.
+One offline web page. It outlines and adds up US bills, keeps a running total, compares serial numbers and asks when a bill may already be counted, and closes the box: coins, over or short, next time's float and a printed count sheet. No server, account or network access.
 
 ![Counting: a bill from the first handful turns up again](docs/count.jpg)
 
@@ -12,7 +12,7 @@ One offline web page. It outlines and adds up US bills, keeps a running total, r
 
 The same two photos in the 13 December version and now:
 
-![December forgets the first photo; now both photos make one count of $21](docs/before-and-now.jpg)
+![December forgets the first photo; now both photos make one count of $20](docs/before-and-now.jpg)
 
 New in this version: [PATCH-NOTES.md](PATCH-NOTES.md). How well it works: [RESULTS.md](RESULTS.md). How to use it: [START.md](START.md).
 
@@ -41,6 +41,7 @@ python3 -m playwright install chromium
 python3 test_browser.py dist/index.html           # scanner, styles, camera
 python3 test/flow_check.py dist/index.html        # saving, closing the box, bad files
 python3 test/review_check.py dist/index.html      # correcting, removing and repeated bills
+python3 test/sample_check.py dist/index.html      # both sample photos against a count made by eye
 node --test test/cashbox.test.js                  # cash arithmetic
 ```
 
