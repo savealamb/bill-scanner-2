@@ -75,7 +75,7 @@ function tooDark(canvas){
 }
 function beginReview(hits,{sample=false}={}){
  const dark=tooDark(view);
- review={sample,dark,read:0,serialsDone:false,mirrored:hits.some(h=>h.mirrored),thumb:thumbnailOf(view),
+ review={sample,dark,past:[],read:0,serialsDone:false,mirrored:hits.some(h=>h.mirrored),thumb:thumbnailOf(view),
   // Unnamed regions are usually table clutter. They are left out here; a missed bill can be added by hand.
   bills:hits.filter(h=>h.value && NOTES.includes(h.value*100)).map((h,i)=>({
    id:newId(),index:hits.indexOf(h),cents:h.value*100,how:'read',...outlineOf(h),flat:h.flat,down:h.flat?.kind===0,
@@ -128,7 +128,7 @@ function forget(gone){
 }
 // Answering can remove the button that had focus. Move on to whatever comes next.
 function focusNext(){
- (questions.querySelector('button')||(addButton.disabled?marks.querySelector('button'):addButton)||byId('discard')).focus({preventScroll:true});
+ (questions.querySelector('.answers button')||(addButton.disabled?marks.querySelector('button'):addButton)||byId('discard')).focus({preventScroll:true});
 }
 const marks=byId('marks'),questions=byId('questions'),addButton=byId('add'),picker=byId('picker');
 function drawReview(){
@@ -162,17 +162,18 @@ function pictureOf(bill){
 }
 function drawQuestions(){
  const blind=review.bills.filter(unsure);
- const key=openQuestions().map(b=>b.id+(b.ask?'a':'r'+b.repeat.of)).join()+'|'+(review.singly?'1':'')+blind.map(b=>b.id+b.cents).join();
+ const key=openQuestions().map(b=>b.id+(b.ask?'a':'r'+b.repeat.of)).join()+'|'+(review.singly?'1':'')+blind.map(b=>b.id+b.cents).join()+'|'+review.past.length;
  // Leave the buttons alone while nothing about the questions has changed, so focus survives progress updates.
  if(questions.dataset.key===key)return;
  questions.dataset.key=key;
  const next=openQuestions()[0];
- if(!next && !blind.length){questions.replaceChildren();return}
- const left=questionCount(),answer=(label,main,act)=>make('button',{type:'button',class:main?'main':'',onclick:()=>{act();drawReview();focusNext()}},label);
+ const again=review.past.length?make('button',{type:'button',class:'again',onclick:()=>{review.past.pop()();drawReview();showQuestion()}},'Change last answer'):null;
+ if(!next && !blind.length){questions.replaceChildren(...(again?[again]:[]));return}
+ const left=questionCount(),answer=(label,main,act,back)=>make('button',{type:'button',class:main?'main':'',onclick:()=>{act();review.past.push(back);drawReview();focusNext()}},label);
  if(!next)drawBlind(blind,answer);
  else if(next.ask){
   questions.replaceChildren(make('div',{class:'ask'},make('p',{},'Is this a '+dollars(next.cents)+' bill?'),pictureOf(next),
-   make('div',{class:'answers'},answer('Yes, '+dollars(next.cents),true,()=>{next.ask=false}),
+   make('div',{class:'answers'},answer('Yes, '+dollars(next.cents),true,()=>{next.ask=false},()=>{next.ask=true}),
     make('button',{type:'button',onclick:()=>pick(next)},'Something else'))));
  }else{
   const strip=(label,src)=>make('figure',{},make('img',{src,alt:'Serial number, '+label}),make('figcaption',{},label));
@@ -181,9 +182,10 @@ function drawQuestions(){
    strip('This photo',(next.serial||next.faint).picture),strip(next.repeat.place.startsWith('another')?'Same photo':next.repeat.place[0].toUpperCase()+next.repeat.place.slice(1),next.repeat.picture),
    next.repeat.cents===next.cents?null:make('p',{class:'clash'},'It was counted there as '+dollars(next.repeat.cents)+'. If it is the same bill, one of the two values is wrong: '+
     (next.repeat.place.startsWith('another')?'tap the outline that is wrong first.':'tap this outline, or remove '+next.repeat.place+' later and photograph it again.')),
-   make('div',{class:'answers'},answer('Same bill, leave it out',true,()=>{next.repeat.state='same'}),
-    answer('Different bill, count it',false,()=>{next.repeat.state='different'}))));
+   make('div',{class:'answers'},answer('Same bill, leave it out',true,()=>{next.repeat.state='same'},()=>{next.repeat.state='ask'}),
+    answer('Different bill, count it',false,()=>{next.repeat.state='different'},()=>{next.repeat.state='ask'}))));
  }
+ if(again)questions.append(again);
  if(left>1)questions.firstChild.append(make('p',{class:'more'},plural(left-1,'more question')+' after this'));
 }
 // No serial, so no evidence either way. Neither answer is suggested.
@@ -194,11 +196,11 @@ function drawBlind(bills,answer){
  const leave=()=>{const all=sameValue(first.cents),free=all.filter(b=>!taken.has(b.id)),old=free.length?free:all,of=old.filter(b=>!b.serial).pop()||old.pop();first.repeat={state:'same',of:of.id}};
  questions.replaceChildren(one?
   make('div',{class:'ask'},make('p',{},'The serial on this '+dollars(first.cents)+' cannot be read. Was the bill in an earlier photo?'),cut(first),
-   make('div',{class:'answers'},answer('No, count it',false,()=>{first.vouched=true}),answer('Yes, leave it out',false,leave))):
+   make('div',{class:'answers'},answer('No, count it',false,()=>{first.vouched=true},()=>{first.vouched=false}),answer('Yes, leave it out',false,leave,()=>{first.repeat=null}))):
   make('div',{class:'ask'},make('p',{},'The serials on '+bills.length+' bills cannot be read. Were any of them in an earlier photo?'),
    make('div',{class:'cuts'},...bills.map(cut)),
-   make('div',{class:'answers'},answer('No, count all '+bills.length,false,()=>{for(const b of bills)b.vouched=true}),
-    answer('Go one by one',false,()=>{review.singly=true}))));
+   make('div',{class:'answers'},answer('No, count all '+bills.length,false,()=>{for(const b of bills)b.vouched=true},()=>{for(const b of bills)b.vouched=false}),
+    answer('Go one by one',false,()=>{review.singly=true},()=>{review.singly=false}))));
 }
 let picking=null;
 function pick(bill){
@@ -214,6 +216,7 @@ picker.addEventListener('close',()=>{
  const bill=picking,answer=picker.returnValue;picking=null;picker.returnValue='';
  if(!review || !bill)return;
  const cents=Number(answer);
+ if(answer==='remove' || NOTES.includes(cents))review.past=[]; // Earlier answers may no longer fit.
  if(answer==='remove')forget(bill);
  else if(NOTES.includes(cents)){
   if(bill.fresh){delete bill.fresh;review.bills.push(bill)}
@@ -294,7 +297,7 @@ function drawTally(){
  byId('sample').textContent=samplesUsed?'Try the next one: three bills repeat':'Try a sample photo';
  addButton.hidden=byId('discard').hidden=byId('add-missed').hidden=!review;
  if(!review)return;
- addButton.disabled=busy || open>0 || !bills;
+ addButton.disabled=busy || !open && !bills;addButton.classList.toggle('jump',!busy && open>0);
  const total=review.bills.filter(b=>b.index>=0).length;
  addButton.textContent=busy?'Checking serials, '+Math.min(review.read,total)+' of '+total:open?plural(open,'question')+' to answer first':
   bills?'Add '+plural(bills,'bill')+' · '+dollars(cents):'Nothing to add';
@@ -310,10 +313,15 @@ function unread(seen){
  return (down?plural(down,'bill is','bills are')+' face down. ':'')+(rest?plural(rest,'serial is','serials are')+' covered or unclear. ':'')+
   'To check for repeats, retake the photo with '+(down?'every bill face up.':'the serials showing.');
 }
+// The question can lie below the fold.
+function showQuestion(){
+ questions.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});focusNext();
+}
 addButton.onclick=()=>{
+ if(questionCount()){showQuestion();return}
  const bills=review.bills.filter(b=>!b.gone).map(b=>({id:b.id,cents:b.cents,how:b.how,serial:b.serial,faint:b.serial?null:b.faint||null,repeatOf:b.repeat?.state==='same'?b.repeat.of:null}));
  const id=newId(),thumb=review.thumb,added=bills.filter(b=>!b.repeatOf);
- if(review.sample)samplesUsed++;
+ if(review.sample)sampleOf.set(id,samplesUsed);
  lastShot={id,src:thumbnailOf(view,1200)};
  review=null;
  if(!box.createdAt)box.createdAt=new Date().toISOString();
@@ -354,7 +362,11 @@ function removeHandful(id){
  drawHandfuls();announce.textContent='Handful '+(index+1)+' removed.';byId('undo').focus();
 }
 byId('undo').onclick=()=>{const restore=undo;undo=null;change(restore);announce.textContent='Handful restored.';byId('handfuls').querySelector('li:last-child button')?.focus()};
+// Removing a sample handful offers that sample again.
+const sampleOf=new Map();
 function renderBox(){
+ const used=box.handfuls.map(h=>sampleOf.get(h.id)),next=samplePhotos.findIndex((_,i)=>!used.includes(i));
+ samplesUsed=next<0?samplePhotos.length:next;
  undo=null;drawHandfuls();if(!review && mode!=='camera')drawTally();
  const total=CashBox.total(CashBox.counts(box)),any=box.handfuls.length||total;
  byId('new-box').hidden=!any;

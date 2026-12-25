@@ -111,3 +111,5 @@ h1 { white-space: nowrap }
 /* Earlier handfuls stay put while a photo is being compared with them. */
 .reviewing #handfuls button, .reviewing #undo { display: none }
 .ask .clash { grid-column: 1/-1; font-size: 15px; font-weight: 450 }
+:root #add.jump { background: transparent; color: var(--ink); border: 1px dashed var(--muted) }
+.again { margin-top: 10px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 14px; text-decoration: underline; text-underline-offset: 3px }

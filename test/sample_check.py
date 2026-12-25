@@ -61,5 +61,11 @@ with sync_playwright() as pw:
     check(f'the box holds ${TOTAL//100}, as counted by eye', amount == f'${TOTAL//100}', amount)
     out = page.evaluate('box.handfuls[1].bills.filter(b=>b.repeatOf).length')
     check(f'{len(REPEATS)} repeats are left out', out == len(REPEATS), out)
+    # A sample handful that was added wrongly can be removed and tried again.
+    check('no sample is left', page.locator('#sample').is_hidden())
+    page.get_by_role('button', name='Remove handful 2').click()
+    check('removing the second offers it again', 'three bills repeat' in page.locator('#sample').inner_text() and page.locator('#sample').is_visible())
+    page.click('#undo')
+    check('undo takes the offer back', page.locator('#sample').is_hidden() and page.locator('#amount').inner_text() == f'${TOTAL//100}')
     browser.close()
 sys.exit(bool(fails))
