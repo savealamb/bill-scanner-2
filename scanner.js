@@ -143,7 +143,7 @@ function paint(found){
   ink.fillStyle=color;ink.fill();
   ink.fillStyle='#071c2a';ink.fillText(text,lx+8*unit,ly+16.5*unit,Math.max(1,width-16*unit));
  }
- if(!reviewing() && mode!=='idle')showLive(found);
+ if(!reviewing() && (mode==='camera' || mode==='demo'))showLive(found);
  return found;
 }
 // The live camera shows an estimate for what is in view. It never changes the box.
@@ -312,19 +312,19 @@ async function showStill(id,source,w,h,options){
  const still=window.createImageBitmap?await createImageBitmap(source,{resizeWidth:Math.round(w*scale),resizeHeight:Math.round(h*scale),resizeQuality:'high'}):source;
  if(id!==version){still.close?.();return}
  photoSource=still;stillOptions=options;
- stage.classList.add('photo');mode='photo';
+ stage.classList.add('photo');mode='photo';drawTally();
  view.width=800;view.height=Math.round(800*h/w);
  ctx.drawImage(source,0,0,view.width,view.height);
  paint([]);scanPhoto();
 }
 byId('shutter').onclick=async()=>{
- if(mode!=='camera' || !video.videoWidth)return;
+ if(mode!=='camera' || sampleScene || !video.videoWidth)return;
  const w=video.videoWidth,h=video.videoHeight,frame=document.createElement('canvas');frame.width=w;frame.height=h;
  frame.getContext('2d').drawImage(video,0,0);
  const id=startScan('Reading photo…');
  try{await pageParsed;await showStill(id,frame,w,h)}catch(e){if(id===version)stopScan('That photo did not work. Try again.')}
 };
-function liveControls(){drawTally();byId('totalLabel').textContent=sampleScene?'Sample in view':'In view now';byId('running').textContent=''}
+function liveControls(){drawTally();byId('totalLabel').textContent=sampleScene?'Sample in view':'In view now';byId('running').textContent='';chipKey=null;showLive([])}
 let sampleScene=false,stillOptions;
 function scanPhoto(){
  stopCameraLoop();

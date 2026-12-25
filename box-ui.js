@@ -19,7 +19,7 @@ function make(tag,props={},...children){
 }
 
 let box=CashBox.newBox(),photos={},storing=true,lastShot=null;
-try{
+function restore(){try{
  const saved=JSON.parse(localStorage.getItem(STORE)),clean=saved&&CashBox.validate(saved.box);
  if(clean){
   box=clean;
@@ -27,7 +27,8 @@ try{
    const src=saved.photos?.[id];if(typeof src==='string' && src.startsWith('data:image/jpeg;base64,'))photos[id]=src;
   }
  }
-}catch{}
+}catch{}}
+restore();
 function save(){
  // Pictures of removed handfuls stay in memory for Undo, but are not stored.
  const kept=Object.fromEntries(box.handfuls.filter(h=>photos[h.id]).map(h=>[h.id,photos[h.id]]));
@@ -63,12 +64,22 @@ function outlineOf({box,corners,flat}){
  const xs=flat.corners.map(p=>p[0]),ys=flat.corners.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
  return {box:[x,y,Math.max(...xs)-x,Math.max(...ys)-y],corners:flat.corners};
 }
+// In a very dark photo the scanner finds bills that are not there, so every one has to be confirmed.
+const DARK=36;
+function tooDark(canvas){
+ const small=document.createElement('canvas');small.width=small.height=64;
+ const layer=small.getContext('2d');layer.drawImage(canvas,0,0,64,64);
+ const {data}=layer.getImageData(0,0,64,64);let sum=0,n=0;
+ for(let i=0;i<data.length;i+=4)if(data[i+3]){sum+=.299*data[i]+.587*data[i+1]+.114*data[i+2];n++}
+ return n>0 && sum/n<DARK;
+}
 function beginReview(hits,{sample=false}={}){
- review={sample,read:0,serialsDone:false,mirrored:hits.some(h=>h.mirrored),thumb:thumbnailOf(view),
+ const dark=tooDark(view);
+ review={sample,dark,read:0,serialsDone:false,mirrored:hits.some(h=>h.mirrored),thumb:thumbnailOf(view),
   // Unnamed regions are usually table clutter. They are left out here; a missed bill can be added by hand.
   bills:hits.filter(h=>h.value && NOTES.includes(h.value*100)).map((h,i)=>({
    id:newId(),index:hits.indexOf(h),cents:h.value*100,how:'read',...outlineOf(h),flat:h.flat,down:h.flat?.kind===0,
-   ask:!h.accepted,gone:false,serial:null,repeat:null}))};
+   ask:dark || !h.accepted || !!h.crop || !!h.doubt,gone:false,serial:null,repeat:null}))};
  drawReview();
 }
 function takeSerial(index,read){
@@ -90,10 +101,10 @@ function findRepeat(bill){
  if(!digits){findLikely(bill);return}
  const here=review.bills.find(b=>b!==bill && !b.gone && b.index<bill.index && b.serial?.digits===digits);
  if(here){
-  bill.repeat={state:'ask',of:here.repeat?.of||here.id,place:'another outline in this photo',picture:here.serial.picture};return;
+  bill.repeat={state:'ask',of:here.repeat?.of||here.id,place:'another outline in this photo',cents:here.cents,picture:here.serial.picture};return;
  }
  for(const [n,handful] of box.handfuls.entries())for(const old of handful.bills)if(old.serial?.digits===digits){
-  bill.repeat={state:'ask',of:old.repeatOf||old.id,place:'handful '+(n+1),picture:old.serial.picture};return;
+  bill.repeat={state:'ask',of:old.repeatOf||old.id,place:'handful '+(n+1),cents:old.cents,picture:old.serial.picture};return;
  }
  findLikely(bill);
 }
@@ -105,9 +116,9 @@ function findLikely(bill){
   const rows=bill.serial?old.faint?.rows:bill.faint?.rows,digits=bill.serial?.digits||old.serial?.digits;
   const match=rows && digits && !(bill.serial && old.serial) && Serials.resemble(rows,digits);
   if(match && match.fit>=LIKELY.fit && match.gap<=LIKELY.gap && (!best || match.fit-match.gap>best.score))
-   best={score:match.fit-match.gap,of:old.repeatOf||old.id,place:'handful '+(n+1),picture:(old.serial||old.faint).picture};
+   best={score:match.fit-match.gap,of:old.repeatOf||old.id,place:'handful '+(n+1),cents:old.cents,picture:(old.serial||old.faint).picture};
  }
- if(best)bill.repeat={state:'ask',likely:true,of:best.of,place:best.place,picture:best.picture};
+ if(best)bill.repeat={state:'ask',likely:true,of:best.of,place:best.place,cents:best.cents,picture:best.picture};
 }
 
 // When a bill turns out not to be one, its repeats have to be compared again with what is left.
@@ -168,6 +179,8 @@ function drawQuestions(){
   questions.replaceChildren(make('div',{class:'ask twin'},make('p',{},next.repeat.likely?'Already counted? One of these serials is hard to read, but this '+dollars(next.cents)+' looks like one in '+next.repeat.place+'.':
     'Already counted? This '+dollars(next.cents)+' has the same serial digits as one in '+(next.repeat.place.startsWith('another')?'this photo':next.repeat.place)+'.'),
    strip('This photo',(next.serial||next.faint).picture),strip(next.repeat.place.startsWith('another')?'Same photo':next.repeat.place[0].toUpperCase()+next.repeat.place.slice(1),next.repeat.picture),
+   next.repeat.cents===next.cents?null:make('p',{class:'clash'},'It was counted there as '+dollars(next.repeat.cents)+'. If it is the same bill, one of the two values is wrong: '+
+    (next.repeat.place.startsWith('another')?'tap the outline that is wrong first.':'tap this outline, or remove '+next.repeat.place+' later and photograph it again.')),
    make('div',{class:'answers'},answer('Same bill, leave it out',true,()=>{next.repeat.state='same'}),
     answer('Different bill, count it',false,()=>{next.repeat.state='different'}))));
  }
@@ -176,7 +189,9 @@ function drawQuestions(){
 // No serial, so no evidence either way. Neither answer is suggested.
 function drawBlind(bills,answer){
  const cut=b=>b.how==='added'?null:pictureOf(b),one=bills.length===1||review.singly,first=bills[0];
- const leave=()=>{const old=sameValue(first.cents),of=old.filter(b=>!b.serial).pop()||old.pop();first.repeat={state:'same',of:of.id}};
+ // Each left-out bill stands for a different counted one, or removing a handful would lose money.
+ const taken=new Set(review.bills.filter(b=>!b.gone && b.repeat?.state==='same').map(b=>b.repeat.of));
+ const leave=()=>{const all=sameValue(first.cents),free=all.filter(b=>!taken.has(b.id)),old=free.length?free:all,of=old.filter(b=>!b.serial).pop()||old.pop();first.repeat={state:'same',of:of.id}};
  questions.replaceChildren(one?
   make('div',{class:'ask'},make('p',{},'The serial on this '+dollars(first.cents)+' cannot be read. Was the bill in an earlier photo?'),cut(first),
    make('div',{class:'answers'},answer('No, count it',false,()=>{first.vouched=true}),answer('Yes, leave it out',false,leave))):
@@ -274,7 +289,7 @@ function drawTally(){
  const open=review?questionCount():0,busy=review && !review.serialsDone;
  document.body.classList.toggle('reviewing',!!review);
  for(const id of ['camera','photo','sample'])byId(id).hidden=!!review || mode==='camera' || (id==='sample' && samplesUsed>=samplePhotos.length);
- byId('shutter').hidden=mode!=='camera';
+ byId('shutter').hidden=mode!=='camera' || sampleScene; // Demo bills must never reach the box.
  byId('intro').hidden=!!review || mode!=='idle' || box.handfuls.length>0;
  byId('sample').textContent=samplesUsed?'Try the next one: three bills repeat':'Try a sample photo';
  addButton.hidden=byId('discard').hidden=byId('add-missed').hidden=!review;
@@ -285,7 +300,7 @@ function drawTally(){
   bills?'Add '+plural(bills,'bill')+' · '+dollars(cents):'Nothing to add';
  const seen=review.bills.filter(b=>!b.gone),read=seen.filter(b=>b.serial||b.repeat?.likely).length,out=seen.filter(b=>b.repeat?.state==='same').length;
  message.textContent=busy?'':!seen.length?'No bills found. Tap a bill in the photo to add it yourself, or take another photo closer up.':
-  (out?plural(out,'repeat')+' left out. ':'')+(review.mirrored?'This photo is mirrored, so serials were not checked.':
+  (review.dark?'This photo is very dark. Check every bill, or retake it with more light. ':'')+(out?plural(out,'repeat')+' left out. ':'')+(review.mirrored?'This photo is mirrored, so serials were not checked.':
   read===seen.length?'Every serial was checked for repeats.':
   'Serials checked on '+read+' of '+plural(seen.length,'bill')+'. '+unread(seen));
 }
@@ -305,6 +320,7 @@ addButton.onclick=()=>{
  photos[id]=thumb;stopScan();
  change(b=>b.handfuls.push({id,at:new Date().toISOString(),bills}));
  announce.textContent='Added '+plural(added.length,'bill')+'. Bills in the box: '+dollars(CashBox.noteTotal(CashBox.counts(box)))+'.';
+ if(!storing)message.textContent='Not saved: this browser has no room left. Finish and print the count before closing the page.';
  (byId('camera').hidden?byId('photo'):byId('camera')).focus({preventScroll:true});
 };
 byId('discard').onclick=()=>{stopScan('Photo discarded. Nothing was added.')};
@@ -355,7 +371,8 @@ fresh.addEventListener('close',()=>{
 // Two steps on one page.
 function showStep(step){
  const closing=step==='close';
- if(closing && (review || mode!=='idle')){review=null;stopScan()}
+ if(closing && (review || mode==='photo')){message.textContent=announce.textContent='Add or discard this photo first.';message.scrollIntoView({block:'nearest'});return}
+ if(closing && mode!=='idle')stopScan();
  document.querySelector('#count-view').hidden=closing;byId('close-view').hidden=!closing;
  for(const [id,on] of [['go-count',!closing],['go-close',closing]])if(on)byId(id).setAttribute('aria-current','step');else byId(id).removeAttribute('aria-current');
  if(!closing)fitOverlay();else CloseView.render();
@@ -363,5 +380,11 @@ function showStep(step){
 }
 byId('go-count').onclick=()=>showStep('count');
 byId('go-close').onclick=byId('to-close').onclick=()=>showStep('close');
+// Another tab changed the count. Take it over, or this tab would save an old copy on top of it.
+addEventListener('storage',event=>{
+ if(event.key!==STORE && event.key!==null)return;
+ if(!review && mode==='idle'){location.reload();return}
+ box=CashBox.newBox();photos={};restore();renderBox();if(review)drawReview();
+});
 CloseView.init({getBox:()=>box,change,photoOf:id=>photos[id]||null,goCount:()=>showStep('count')});
 save();renderBox();

@@ -20,7 +20,7 @@ def check(name, ok, seen=''):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
-    page = browser.new_page(reduced_motion='reduce')
+    page = browser.new_context(reduced_motion='reduce').new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(page_file.as_uri(), timeout=120000)
@@ -154,6 +154,65 @@ with sync_playwright() as pw:
     page.click('#add-missed'); page.click('#picker [data-cents="100"]'); settle()
     check('a bill added by hand is asked about too', 'cannot be read' in ask() and amount() == '$20', (ask(), amount()))
     page.click('#discard')
+    # Two values on one bill: the weaker one has to be confirmed. Bills side by side are not questioned.
+    doubt = page.evaluate('''()=>{
+      const hit=(value,support,x,y)=>{const w=300,h=129,corners=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+        return {value,support,accepted:true,box:[x,y,w,h],corners,flat:{kind:1,corners}}};
+      const marked=(...hits)=>settle(hits).filter(h=>h.doubt).map(h=>h.value).join();
+      return {one:marked(hit(10,9,100,100),hit(1,8,180,100)),two:marked(hit(10,9,100,100),hit(1,8,400,100)),same:marked(hit(1,9,100,100),hit(1,8,180,100))}}''')
+    check('a second value on one bill has to be confirmed', doubt == dict(one='1', two='', same=''), doubt)
+    # Small stand-in reviews: value, serial digits or None, and how bright the photo is.
+    show = """([bills,grey])=>{stopScan();mode='photo';stage.classList.add('photo');view.width=800;view.height=600;
+      const g=view.getContext('2d');g.fillStyle=`rgb(${grey},${grey},${grey})`;g.fillRect(0,0,800,600);
+      beginReview(bills.map(([v],i)=>({value:v,accepted:true,label:'',box:[40+150*i,100,140,60],corners:null,flat:null})));
+      bills.forEach(([v,t],i)=>takeSerial(i,t?{text:t,picture:new ImageData(20,6)}:null));finishSerials()}"""
+    question = lambda: page.locator('#questions').inner_text()
+    new_box()
+    page.evaluate(show, [[[100, None], [5, None]], 28])
+    check('every bill in a very dark photo is a question', page.evaluate('openQuestions().length') == 2 and not add.is_enabled(), question())
+    check('and the page says why', 'very dark' in page.locator('#message').inner_text(), page.locator('#message').inner_text())
+    page.evaluate(show, [[[100, None], [5, None]], 45])
+    check('a dim photo is not questioned', page.evaluate('openQuestions().length') == 0 and add.is_enabled(), question())
+    page.click('#go-close')
+    check('closing the box keeps a photo that is not added yet', page.evaluate('!!review') and page.locator('#count-view').is_visible() and
+          'Add or discard' in page.locator('#message').inner_text(), page.locator('#message').inner_text())
+    page.click('#discard'); page.click('#go-close')
+    check('and works once it is settled', page.locator('#close-view').is_visible())
+    page.click('#go-count')
+    # Two repeats without serials must stand for two different bills.
+    page.evaluate(show, [[[20, None], [20, None]], 120]); add.click()
+    page.evaluate(show, [[[20, None], [20, None]], 120])
+    page.get_by_role('button', name='Go one by one').click()
+    for _ in range(2):
+        page.get_by_role('button', name='Yes, leave it out').click()
+    page.evaluate("addButton.disabled=false;addButton.onclick()")
+    check('two unreadable repeats are left out', amount() == '$40', amount())
+    page.evaluate('removeHandful(box.handfuls[0].id)')
+    check('removing their originals loses no money', amount() == '$40', amount())
+    new_box()
+    page.evaluate(show, [[[1, '55555555']], 120]); add.click()
+    page.evaluate(show, [[[10, '55555555']], 120])
+    check('a repeat with another value says so', 'counted there as $1' in question(), question())
+    page.get_by_role('button', name='Different bill').click(); add.click()
+    # Another tab adds a handful; this one must take it over, not write over it.
+    twin = page.context.new_page(); twin.goto(page.url, timeout=120000)
+    page.evaluate(show, [[[50, '66666666']], 120])
+    twin.evaluate("change(b=>b.handfuls.push({id:'other',at:new Date().toISOString(),bills:[{id:'o1',cents:500,how:'read',serial:null,faint:null,repeatOf:null}]}))")
+    for _ in range(100):
+        if page.evaluate('box.handfuls.length') == 3: break
+        page.wait_for_timeout(50)
+    check('a count from another tab is taken over', page.evaluate('[box.handfuls.length,!!review]') == [3, True], page.evaluate('box.handfuls.length'))
+    add.click()
+    check('and both are kept', amount() == '$66', amount())
+    twin.close()
+    # Demo bills can never be photographed into the box.
+    page.evaluate("sampleScene=true;mode='camera';drawTally()")
+    check('the live demo has no Take photo', page.locator('#shutter').is_hidden())
+    page.evaluate("sampleScene=false;drawTally()")
+    check('the camera does', page.locator('#shutter').is_visible())
+    page.evaluate("liveControls()")
+    check('the camera starts at $0, not at the money in the box', amount() == '$0' and not page.locator('#items').inner_text(), (amount(), page.locator('#items').inner_text()))
+    page.evaluate("mode='idle';drawTally()")
     check('no page errors', not errors, errors)
     browser.close()
 sys.exit(bool(fails))

@@ -42,6 +42,9 @@ This page is a later build. Two of the faults above had a known cause, so they w
 - Two outlines that cover the same bill become one.
 - A serial that would read almost as well one place to the side is now left blank. Before that change, 2 of 205 readings on the photos used for building were wrong this way, a letter taken for a digit. The build that was tested made the same two mistakes. An earlier edition of this page said there were none. After the fix it reads 198 on those photos, all correct by eye. It gave up 5 correct readings to be rid of the 2 wrong ones.
 
+## Very dark photos
+In five of the photos used for building, taken in near darkness, the page outlined bills that were not there. One showed a single $100 as three bills, $205. Those five are the darkest of all 532 photos: average brightness 19 to 30 on a scale of 0 to 255. Every photo below 36 now has each bill put to you as a question. That line was chosen on these photos, so it has not been tested on new ones. None of the 300 test photos is that dark (the darkest is 42), so the figures above are unchanged and say nothing about counting in the dark.
+
 ## What this means for repeats
 A repeat is caught only when both photos of the bill are read. If misses are unrelated, the unseen test's 88% twice is about 77%: roughly three in four face-up bills photographed twice would be recognized by number. That is arithmetic, not a separate test. The December version caught none, because it read no serials and remembered nothing.
 

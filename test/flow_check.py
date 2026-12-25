@@ -509,7 +509,7 @@ def group_close(pw, artifact, g):
         g.check('float kept part equals target when possible', not exact_fails, exact_fails)
         split_one = splits[1]
         g.check('float explains a non-exact target',
-                split_one['note'] == 'The closest you can leave is $0.10. No mix of these bills and coins makes $0.01.' and
+                split_one['note'] == 'The smallest amount you can leave that covers it is $0.10. No mix of these bills and coins makes $0.01.' and
                 split_sums(split_one)['leaveFootAmount'] == 10,
                 (split_one['note'], split_sums(split_one)))
         split_big = splits[2000000]

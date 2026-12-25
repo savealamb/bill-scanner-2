@@ -110,3 +110,4 @@ h1 { white-space: nowrap }
 @media (max-width: 760px) { #intro { grid-row: auto; font-size: 18px; margin: 2px 0 } }
 /* Earlier handfuls stay put while a photo is being compared with them. */
 .reviewing #handfuls button, .reviewing #undo { display: none }
+.ask .clash { grid-column: 1/-1; font-size: 15px; font-weight: 450 }

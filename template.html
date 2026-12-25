@@ -444,11 +444,20 @@ function sameBill(weaker,stronger){
  const small=polygonArea(a);
  return small<.5*polygonArea(b) && polygonArea(clipPolygon(a,b))>.9*small;
 }
+// Two values for what looks like one bill. Neither is dropped, but the weaker one has to be confirmed.
+function clashes(hit,others){
+ return !!hit.flat && others.some(other=>{
+  if(!other.flat || other.value===hit.value || (other.support||0)<(hit.support||0))return false;
+  const a=hit.flat.corners,b=other.flat.corners,long=Math.hypot(b[1][0]-b[0][0],b[1][1]-b[0][1]);
+  return a.every(([x,y],i)=>Math.hypot(x-b[i][0],y-b[i][1])<.35*long);
+ });
+}
 function settle(found){
  const seen=found.filter(hit=>hit.accepted).sort((a,b)=>(b.support||0)-(a.support||0));
  const twice=new Set(seen.filter((hit,i)=>seen.slice(0,i).some(other=>sameBill(hit,other))));
  found=found.filter(hit=>!twice.has(hit));
  const sure=found.filter(hit=>hit.accepted),maybe=[];
+ sure.forEach(hit=>{hit.doubt=clashes(hit,sure.filter(other=>other!==hit))});
  for(const hit of found)
   if(hit.tentative && !overlapsOutline(hit,sure) && !overlapsOutline(hit,maybe))maybe.push(hit);
  const prints=sure.concat(maybe);

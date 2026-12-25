@@ -212,7 +212,7 @@ def main():
         }""")
         note = page.locator('#close-plan-note')
         ok(note.is_visible(), 'non-exact float note shown')
-        ok(note.inner_text() == 'The closest you can leave is $50.00. No mix of these bills and coins makes $20.00.', 'non-exact float wording')
+        ok(note.inner_text() == 'The smallest amount you can leave that covers it is $50.00. No mix of these bills and coins makes $20.00.', 'non-exact float wording')
         ok('$50.00' in page.locator('#close-leave-foot').inner_text(), 'non-exact leaves closest amount')
         ok('Nothing to take' in page.locator('#close-bank-rows').inner_text(), 'bank column says nothing to take')
         page.evaluate('window.closeHarness.box.leave = 0; CloseView.render()')

@@ -134,7 +134,7 @@ const CloseView=(()=>{
   const target=Number.isFinite(box.leave)?box.leave:0,plan=planFor(c,target);
   let msg='';
   if(plan.short)msg='There is only '+fmt(plan.leaveTotal)+' in the box, so all of it stays.';
-  else if(!plan.exact)msg='The closest you can leave is '+fmt(plan.leaveTotal)+'. No mix of these bills and coins makes '+fmt(target)+'.';
+  else if(!plan.exact)msg='The smallest amount you can leave that covers it is '+fmt(plan.leaveTotal)+'. No mix of these bills and coins makes '+fmt(target)+'.';
   const note=byId('close-plan-note');
   note.textContent=msg;note.hidden=!msg;
   fillSplit('close-leave',plan.leave,plan.leaveTotal,'Nothing stays');
@@ -267,7 +267,7 @@ const CloseView=(()=>{
 
   let pmsg='';
   if(plan.short)pmsg='There is only '+fmt(plan.leaveTotal)+' in the box, so all of it stays.';
-  else if(!plan.exact)pmsg='The closest you can leave is '+fmt(plan.leaveTotal)+'. No mix of these bills and coins makes '+fmt(target)+'.';
+  else if(!plan.exact)pmsg='The smallest amount you can leave that covers it is '+fmt(plan.leaveTotal)+'. No mix of these bills and coins makes '+fmt(target)+'.';
   if(pmsg)frag.appendChild(make('p','cs-note',pmsg));
 
   if(hs.length){
