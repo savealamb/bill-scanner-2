@@ -57,6 +57,11 @@ with sync_playwright() as pw:
                 ('Same bill, leave it out' if repeat else 'Different bill, count it')
             page.get_by_role('button', name=name).click()
         page.click('#add')
+        page.reload()
+        if not n:
+            check('reload keeps the second sample ready', 'three bills repeat' in page.locator('#sample').inner_text())
+            if fails:
+                sys.exit(1)
     amount = page.locator('#amount').inner_text()
     check(f'the box holds ${TOTAL//100}, as counted by eye', amount == f'${TOTAL//100}', amount)
     out = page.evaluate('box.handfuls[1].bills.filter(b=>b.repeatOf).length')

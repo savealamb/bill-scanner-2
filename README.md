@@ -6,9 +6,11 @@ One offline web page. It outlines and adds up US bills, keeps a running total, c
 
 ![Counting: a bill from the first handful turns up again](docs/count.jpg)
 
-| Close the box | On a phone |
+| Close the box | Phone-sized browser window |
 | --- | --- |
-| ![Coins, over or short, and the float split](docs/close.jpg) | ![The same question on a phone](docs/phone.jpg) |
+| ![Coins, over or short, and the float split](docs/close.jpg) | ![The same question at phone width](docs/phone.jpg) |
+
+The narrow screenshots show Chromium at phone width. Camera tests used a simulated feed. We have not tested on a physical phone or counted cash at an event.
 
 The same two photos in the 13 December version and now:
 
@@ -26,7 +28,7 @@ It comes in four switchable styles. Banknote is the default.
 | --- | --- |
 | ![Night style](docs/styles/night.jpg) | ![Plain style](docs/styles/plain.jpg) |
 
-![The four styles on a phone](docs/styles/phones.jpg)
+![The four styles at phone width](docs/styles/phones.jpg)
 
 It cannot tell a real bill from a fake one, and it can miss or misread a bill. Check the outlines before you add a handful.
 

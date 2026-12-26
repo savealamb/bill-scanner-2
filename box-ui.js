@@ -321,12 +321,13 @@ addButton.onclick=()=>{
  if(questionCount()){showQuestion();return}
  const bills=review.bills.filter(b=>!b.gone).map(b=>({id:b.id,cents:b.cents,how:b.how,serial:b.serial,faint:b.serial?null:b.faint||null,repeatOf:b.repeat?.state==='same'?b.repeat.of:null}));
  const id=newId(),thumb=review.thumb,added=bills.filter(b=>!b.repeatOf);
- if(review.sample)sampleOf.set(id,samplesUsed);
+ const handful={id,at:new Date().toISOString(),bills};
+ if(review.sample)handful.sampleIndex=samplesUsed;
  lastShot={id,src:thumbnailOf(view,1200)};
  review=null;
  if(!box.createdAt)box.createdAt=new Date().toISOString();
  photos[id]=thumb;stopScan();
- change(b=>b.handfuls.push({id,at:new Date().toISOString(),bills}));
+ change(b=>b.handfuls.push(handful));
  announce.textContent='Added '+plural(added.length,'bill')+'. Bills in the box: '+dollars(CashBox.noteTotal(CashBox.counts(box)))+'.';
  if(!storing)message.textContent='Not saved: this browser has no room left. Finish and print the count before closing the page.';
  (byId('camera').hidden?byId('photo'):byId('camera')).focus({preventScroll:true});
@@ -363,9 +364,8 @@ function removeHandful(id){
 }
 byId('undo').onclick=()=>{const restore=undo;undo=null;change(restore);announce.textContent='Handful restored.';byId('handfuls').querySelector('li:last-child button')?.focus()};
 // Removing a sample handful offers that sample again.
-const sampleOf=new Map();
 function renderBox(){
- const used=box.handfuls.map(h=>sampleOf.get(h.id)),next=samplePhotos.findIndex((_,i)=>!used.includes(i));
+ const used=box.handfuls.map(h=>h.sampleIndex),next=samplePhotos.findIndex((_,i)=>!used.includes(i));
  samplesUsed=next<0?samplePhotos.length:next;
  undo=null;drawHandfuls();if(!review && mode!=='camera')drawTally();
  const total=CashBox.total(CashBox.counts(box)),any=box.handfuls.length||total;

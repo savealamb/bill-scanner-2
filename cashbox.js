@@ -295,7 +295,10 @@ const CashBox=(()=>{
      bill.faint={rows:b.faint.rows,picture:b.faint.picture};
     bills.push(bill);all.push(bill);
    }
-   handfuls.push({id:h.id,at:h.at,bills});
+   const handful={id:h.id,at:h.at,bills};
+   // Old saves and ordinary photos have no sample index.
+   if(Number.isSafeInteger(h.sampleIndex)&&h.sampleIndex>=0)handful.sampleIndex=h.sampleIndex;
+   handfuls.push(handful);
   }
   const byId=new Map();
   for(const b of all)if(!byId.has(b.id))byId.set(b.id,b);

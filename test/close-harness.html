@@ -1322,9 +1322,15 @@ const CashBox=(()=>{
     const repeatOf=b.repeatOf===undefined?null:b.repeatOf;
     if(repeatOf!==null&&typeof repeatOf!=='string')return null;
     const bill={id:b.id,cents:b.cents,how:b.how,serial:b.serial===undefined?null:b.serial,repeatOf};
+    // What little could be seen of an unread serial, kept to compare with later photos.
+    if(b.faint&&Array.isArray(b.faint.rows)&&b.faint.rows.every(r=>/^\d{160}$/.test(r))&&typeof b.faint.picture==='string'&&b.faint.picture.startsWith('data:image/jpeg;base64,'))
+     bill.faint={rows:b.faint.rows,picture:b.faint.picture};
     bills.push(bill);all.push(bill);
    }
-   handfuls.push({id:h.id,at:h.at,bills});
+   const handful={id:h.id,at:h.at,bills};
+   // Old saves and ordinary photos have no sample index.
+   if(Number.isSafeInteger(h.sampleIndex)&&h.sampleIndex>=0)handful.sampleIndex=h.sampleIndex;
+   handfuls.push(handful);
   }
   const byId=new Map();
   for(const b of all)if(!byId.has(b.id))byId.set(b.id,b);
@@ -1633,13 +1639,14 @@ const CloseView=(()=>{
   if(hs.length){
    const ph=sheetSection('cs-sec cs-photos','Handful photos');
    const shots=make('div','cs-shots');
-   let repeats=0;
+   let repeats=0,blind=0;
    hs.forEach((h,i)=>{
     const bills=h&&Array.isArray(h.bills)?h.bills:[];
     let total=0;
     for(const b of bills){
      if(!b)continue;
      if(b.repeatOf){repeats++;continue}
+     if(!b.serial)blind++;
      if(typeof b.cents==='number'&&Number.isFinite(b.cents))total+=b.cents;
     }
     const fig=make('figure','cs-shot');
@@ -1661,6 +1668,7 @@ const CloseView=(()=>{
    });
    ph.appendChild(shots);
    if(repeats>0)ph.appendChild(make('p','cs-repeats',repeats===1?'1 bill was set aside as a repeat and not counted.':repeats+' bills were set aside as repeats and not counted.'));
+   if(blind>0)ph.appendChild(make('p','cs-repeats',(blind===1?'1 counted bill':blind+' counted bills')+' had no readable serial, so a repeat could have been missed.'));
    frag.appendChild(ph);
   }
 
